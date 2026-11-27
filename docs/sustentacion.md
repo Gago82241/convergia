@@ -70,3 +70,52 @@ La clave: **todas** las variables nuevas se calculan con los valores de la itera
 **Preguntas probables:**
 - *¿Por qué no se bloquea si no es dominante?* Porque es condición suficiente, no necesaria. Bloquear impediría resolver sistemas que sí convergen.
 - *¿Cómo se detecta la divergencia?* Si algún valor deja de ser finito o supera 10¹² en valor absoluto.
+
+---
+
+## Newton-Raphson para sistemas — `js/parser.js` + `js/metodos/newton.js`
+
+Se divide en dos archivos con responsabilidades separadas:
+
+### 1. `parser.js`: del texto a funciones (aquí sí se usa math.js)
+
+`analizarSistemaNoLineal(texto)` recibe las ecuaciones, una por línea, y:
+
+1. **Acepta la escritura de las diapositivas** (`normalizarTextoEcuacion`):
+   - Cambia símbolos: `·` → `*`, `²` → `^2`, coma decimal `1,5` → `1.5`.
+   - Divide el texto en piezas (números, palabras y símbolos). Cada palabra que **no** es una función conocida (`sin`, `sen`, `cos`, `tan`, `tg`, `ln`, `log`, `exp`, `sqrt`) ni una constante (`pi`, `e`) se separa en **letras multiplicadas**: `xy` → `x*y`, `3xy^2` → `3*x*y^2`, `ln(xy)` → `log(x*y)`. Una letra seguida de número (`x1`) cuenta como una sola variable.
+   - Pone el `*` que falta cuando una pieza termina un factor (número, variable o `)`) y la siguiente empieza otro (variable, función o `(`): `x^2y^2` → `x^2*y^2`, `x sen(x)` → `x*sin(x)`, `2(x+1)` → `2*(x+1)`.
+   - Traduce los nombres en español: `sen` → `sin`, `tg` → `tan`, `ln` → `log` (en math.js, `log` es el logaritmo natural).
+   - Una función debe llevar paréntesis: `sen x` se rechaza pidiendo `sen(x)`.
+2. **Pasa todo a la forma `F(x) = 0`**: `x^2 + y^2 = 4` se convierte en `(x^2 + y^2) - (4)`. Si no hay `=`, se entiende `= 0`.
+3. **Lee el texto con `math.parse`**, que lo convierte en un árbol. Si está mal escrito, devuelve un mensaje que dice qué ecuación falla y cómo escribirla.
+4. **Detecta las variables** recorriendo el árbol. Separa los nombres de función (`sin`, `cos`) y las constantes (`e`, `pi`). Las variables se ordenan alfabéticamente (`x, y, z`). Debe haber tantas variables como ecuaciones (2 o 3).
+5. **Deriva simbólicamente** con `math.derivative`: `J[i][j] = ∂Fᵢ/∂xⱼ`. Guarda el texto y la versión en LaTeX para mostrar la Jacobiana en pantalla.
+6. Devuelve dos funciones numéricas: `F(x)` y `J(x)`. Si en algún punto el resultado no es un número real (por ejemplo `sqrt` de un negativo), devuelven `NaN` para que Newton lo detecte.
+
+**math.js solo lee y deriva. La iteración de Newton está hecha a mano.**
+
+### 2. `newton.js`: la iteración de Newton (a mano)
+
+Fórmula de clase: `X^(k) = X^(k−1) − J(X^(k−1))⁻¹ · F(X^(k−1))`
+
+En cada iteración, `iteracionNewton`:
+
+1. Evalúa `F` y `J` en el punto anterior.
+2. **Si es 2×2**: calcula la inversa con la fórmula de clase, `J⁻¹ = 1/(ad − bc) · [[d, −b], [−c, a]]` (función `inversa2x2`). Luego `Δ = J⁻¹ · F`.
+3. **Si es 3×3**: en vez de invertir, resuelve `J · Δ = F` con **nuestra propia factorización L·U** (`resolverLU`). Es lo mismo que multiplicar por la inversa, pero sin calcularla.
+4. Actualiza: `X^(k) = X^(k−1) − Δ`.
+
+`resolverNewton` exige un **valor inicial x₀**: a diferencia de Jacobi y Gauss-Seidel, no usa `(0, …, 0)` por defecto, porque Newton depende mucho del punto de partida. Luego repite hasta que:
+- **error ≤ ε** (mismo criterio que los iterativos: `max|xᵢ^(k) − xᵢ^(k−1)|` o el relativo): estado `convergio`;
+- **det J ≈ 0**: la inversa no existe, estado `jacobiano-singular`, con aviso para probar otro valor inicial;
+- **no se puede evaluar** (raíz o logaritmo de un negativo): estado `error-evaluacion`;
+- **diverge** (valores no finitos o mayores que 10¹²): estado `diverge`;
+- se llega al **tope** de iteraciones: estado `tope`.
+
+Al final comprueba que `F(x) ≈ 0` (residuo).
+
+**Preguntas probables:**
+- *¿Por qué Newton necesita un buen valor inicial?* Porque usa la recta tangente (la derivada) en el punto actual. Si el punto está lejos, la tangente puede mandar el siguiente punto a cualquier lado. Por ejemplo, en `x² + y² = 4, eˣ − y = 1` con `x₀ = (0, 0)` el jacobiano es singular y no se puede ni empezar.
+- *¿Por qué converge tan rápido (4 o 5 iteraciones)?* Newton tiene convergencia **cuadrática** cerca de la solución: los decimales correctos se duplican más o menos en cada iteración.
+- *¿Qué hace math.js exactamente?* Solo convierte el texto en un árbol, deriva y evalúa las expresiones. La fórmula de Newton, la inversa 2×2, el L·U del caso 3×3 y el criterio de parada son código propio.

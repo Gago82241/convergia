@@ -1,0 +1,3 @@
+math.js 15.3.0 (Apache-2.0) — https://mathjs.org
+Copiado de npm (paquete mathjs@15.3.0, lib/browser/math.js).
+Se usa solo para leer ecuaciones escritas como texto y derivarlas (Jacobiana).

@@ -358,6 +358,173 @@ prueba('SOR', '[[1,5],[1,2]] (no dominante) → estado "diverge" y aviso claro',
   comprobar(s.resultado.estado === 'diverge' && tieneAviso(s, 'divergencia'), 'debía divergir');
 });
 
+// ======================= Parser de ecuaciones (Newton) =======================
+
+// Atajo: texto → sistema (falla la prueba si el parser devuelve error).
+function sistemaDesde(texto) {
+  var r = analizarSistemaNoLineal(texto);
+  comprobar(!r.error, 'el parser falló: ' + r.error);
+  return r.sistema;
+}
+
+function errorDelParser(texto) {
+  var r = analizarSistemaNoLineal(texto);
+  comprobar(typeof r.error === 'string' && r.error.length > 0, 'debía rechazar: ' + texto);
+  return r.error;
+}
+
+prueba('Parser', 'Detecta variables (x, y) y deriva la Jacobiana simbólica', function () {
+  var s = sistemaDesde('x^2 + x*y - 10 = 0\ny + 3*x*y^2 - 57 = 0');
+  comprobar(s.variables.length === 2 && s.variables[0] === 'x' && s.variables[1] === 'y',
+    'variables: ' + s.variables);
+  comprobar(s.jacobiana[0][0].texto === '2 * x + y', '∂F₁/∂x = ' + s.jacobiana[0][0].texto);
+  comprobar(s.jacobiana[0][1].texto === 'x', '∂F₁/∂y = ' + s.jacobiana[0][1].texto);
+  // En (1.5, 3.5): J = [[2x+y, x], [3y², 1+6xy]] = [[6.5, 1.5], [36.75, 32.5]]
+  matricesCerca(s.J([1.5, 3.5]), [[6.5, 1.5], [36.75, 32.5]], 1e-12, 'J(1.5, 3.5)');
+  vectoresCerca(s.F([2, 3]), [0, 0], 1e-12, 'F(2, 3)');
+});
+
+prueba('Parser', 'Acepta "lado = lado", "sen", coma decimal, · y ²', function () {
+  var s = sistemaDesde(['x² + y^2 = 4', '0,5·x - sen(y) = 1']);
+  // F₁ = x² + y² − 4 ;  F₂ = 0.5x − sin(y) − 1
+  vectoresCerca(s.F([2, 0]), [0, 0], 1e-12, 'F(2, 0)');
+});
+
+prueba('Parser', 'Una ecuación sin "=" se entiende como "= 0"', function () {
+  var s = sistemaDesde('x + y - 3\nx - y - 1');
+  vectoresCerca(s.F([2, 1]), [0, 0], 1e-12, 'F(2, 1)');
+});
+
+prueba('Parser', 'Rechaza entradas mal escritas con mensajes claros', function () {
+  errorDelParser('');
+  errorDelParser('x^2 + y = 3');                                    // solo 1 ecuación
+  errorDelParser('x+y=1\nx-y=1\nx*y=1\nx=2');                       // 4 ecuaciones
+  errorDelParser('x^2 + = 3\nx - y = 1');                           // mal escrita
+  errorDelParser('x = = 3\nx - y = 1');                             // dos "="
+  errorDelParser('foo(x) + y = 1\nx - y = 2');                      // f·o·o·x: 4 variables
+  errorDelParser('x + y + z = 1\nx - y = 2');                       // 3 variables, 2 ecuaciones
+  var pista = errorDelParser('sen x + y = 1\nx - y = 2');           // función sin paréntesis
+  comprobar(pista.indexOf('sen(x)') !== -1, 'debía pedir paréntesis: ' + pista);
+});
+
+prueba('Parser', 'Escritura de diapositivas: letras pegadas se multiplican', function () {
+  function texto(t) { return normalizarTextoEcuacion(t, 1).texto; }
+  comprobar(texto('3xy^2') === '3*x*y^2', '3xy^2 → ' + texto('3xy^2'));
+  comprobar(texto('x^2y^2') === 'x^2*y^2', 'x^2y^2 → ' + texto('x^2y^2'));
+  comprobar(texto('ln(xy)') === 'log(x*y)', 'ln(xy) → ' + texto('ln(xy)'));
+  comprobar(texto('x sen(x)') === 'x*sin(x)', 'x sen(x) → ' + texto('x sen(x)'));
+  comprobar(texto('xsen(x)') === 'x*sin(x)', 'xsen(x) → ' + texto('xsen(x)'));
+  comprobar(texto('2(x+1)(y-1)') === '2*(x+1)*(y-1)', '2(x+1)(y-1) → ' + texto('2(x+1)(y-1)'));
+  comprobar(texto('x1 + 2x2') === 'x1+2*x2', 'x1 + 2x2 → ' + texto('x1 + 2x2'));
+  comprobar(texto('2e^x - 1e-3') === '2*e^x-1e-3', '2e^x - 1e-3 → ' + texto('2e^x - 1e-3'));
+  comprobar(texto('pi x + tg(y)') === 'pi*x+tan(y)', 'pi x + tg(y) → ' + texto('pi x + tg(y)'));
+});
+
+prueba('Parser', 'ln(xy) + x^2y^2 = 8 equivale a log(x*y) + x^2*y^2 − 8', function () {
+  var s = sistemaDesde('ln(xy) + x^2y^2 = 8\nx - y = 1');
+  comprobar(s.variables.join(',') === 'x,y', 'variables: ' + s.variables);
+  [[1.3, 2.1], [2, 0.5], [0.7, 3]].forEach(function (p) {
+    var esperado = Math.log(p[0] * p[1]) + p[0] * p[0] * p[1] * p[1] - 8;
+    numerosCerca(s.F(p)[0], esperado, 1e-12, 'F₁(' + p + ')');
+  });
+});
+
+// ======================= Newton-Raphson =======================
+
+prueba('Newton', 'x²+xy−10=0; y+3xy²−57=0, x₀=(1.5,3.5) → x₁=(2.036, 2.8439), x₂≈(1.999, 3.0022), → (2, 3)', function () {
+  var s = resolverNewton(sistemaDesde('x^2 + x*y - 10 = 0\ny + 3*x*y^2 - 57 = 0'),
+    { x0: [1.5, 3.5], tolerancia: 1e-10 });
+  vectoresCerca(s.iteraciones[1].x, [2.036, 2.8439], 1e-4, 'x⁽¹⁾');
+  vectoresCerca(s.iteraciones[2].x, [1.999, 3.0022], 1e-3, 'x⁽²⁾');
+  comprobar(s.resultado.estado === 'convergio', 'estado: ' + s.resultado.estado);
+  vectoresCerca(s.resultado.x, [2, 3], 1e-9, 'x');
+  comprobar(s.resultado.residuo < 1e-9, 'F(x) no es ≈ 0: ' + s.resultado.residuo);
+});
+
+prueba('Newton', 'Paso 1 (2×2): det J = 156.125 y J⁻¹ = 1/(ad−bc)·[[d,−b],[−c,a]]', function () {
+  var s = resolverNewton(sistemaDesde('x^2 + x*y - 10 = 0\ny + 3*x*y^2 - 57 = 0'), { x0: [1.5, 3.5] });
+  var paso = s.pasos.filter(function (p) { return p.tipo === 'iteracion'; })[0];
+  numerosCerca(paso.detalle.det, 156.125, 1e-9, 'det J');
+  var det = 156.125;
+  matricesCerca(paso.detalle.inversa, [[32.5 / det, -1.5 / det], [-36.75 / det, 6.5 / det]], 1e-12, 'J⁻¹');
+  // F(1.5, 3.5) = (2.25 + 5.25 − 10, 3.5 + 3·1.5·12.25 − 57) = (−2.5, 1.625)
+  vectoresCerca(paso.detalle.F, [-2.5, 1.625], 1e-12, 'F(x⁰)');
+});
+
+prueba('Newton', 'x²+y²=4; eˣ−y=1, x₀=(1,1) → ≈ (1.00417, 1.72964)', function () {
+  var s = resolverNewton(sistemaDesde('x^2 + y^2 = 4\ne^x - y = 1'), { x0: [1, 1], tolerancia: 1e-10 });
+  comprobar(s.resultado.estado === 'convergio', 'estado: ' + s.resultado.estado);
+  vectoresCerca(s.resultado.x, [1.00417, 1.72964], 1e-5, 'x');
+});
+
+prueba('Newton', 'x²+y³=5; x·sen(x)−y·cos(x)−1=0, x₀=(1,1) → ≈ (1.35170, 1.46944)', function () {
+  var s = resolverNewton(sistemaDesde('x^2 + y^3 = 5\nx*sen(x) - y*cos(x) - 1 = 0'),
+    { x0: [1, 1], tolerancia: 1e-10 });
+  comprobar(s.resultado.estado === 'convergio', 'estado: ' + s.resultado.estado);
+  vectoresCerca(s.resultado.x, [1.35170, 1.46944], 1e-5, 'x');
+});
+
+prueba('Newton', 'Como en las diapositivas: x sen(x) − y cos(x) − 1 = 0 (con x²+y³=5) → ≈ (1.35170, 1.46944)', function () {
+  var s = resolverNewton(sistemaDesde('x^2 + y^3 = 5\nx sen(x) − y cos(x) − 1 = 0'),
+    { x0: [1, 1], tolerancia: 1e-10 });
+  comprobar(s.resultado.estado === 'convergio', 'estado: ' + s.resultado.estado);
+  vectoresCerca(s.resultado.x, [1.35170, 1.46944], 1e-5, 'x');
+});
+
+prueba('Newton', 'Como en las diapositivas: x² + xy − 10 = 0; y + 3xy² − 57 = 0 → (2, 3)', function () {
+  var s = resolverNewton(sistemaDesde('x² + xy − 10 = 0\ny + 3xy² − 57 = 0'),
+    { x0: [1.5, 3.5], tolerancia: 1e-10 });
+  vectoresCerca(s.resultado.x, [2, 3], 1e-9, 'x');
+});
+
+prueba('Newton', 'ln(xy) + x^2y^2 = 8; x − y = 1, x₀=(2,1) → converge con F(x) ≈ 0', function () {
+  var s = resolverNewton(sistemaDesde('ln(xy) + x^2y^2 = 8\nx - y = 1'), { x0: [2, 1], tolerancia: 1e-12 });
+  comprobar(s.resultado.estado === 'convergio', 'estado: ' + s.resultado.estado);
+  comprobar(s.resultado.residuo < 1e-9, 'F(x) no es ≈ 0: ' + s.resultado.residuo);
+  var x = s.resultado.x[0], y = s.resultado.x[1];
+  numerosCerca(Math.log(x * y) + x * x * y * y, 8, 1e-9, 'ln(xy) + (xy)²');
+  numerosCerca(x - y, 1, 1e-9, 'x − y');
+});
+
+prueba('Newton', 'Sistema 3×3 (resuelve J·Δ = F con L·U) → (1, 2, 3)', function () {
+  // x + y + z = 6 ; x² + y² + z² = 14 ; x·y·z = 6  → una solución es (1, 2, 3)
+  var s = resolverNewton(sistemaDesde('x + y + z = 6\nx^2 + y^2 + z^2 = 14\nx*y*z = 6'),
+    { x0: [0.8, 2.3, 3.1], tolerancia: 1e-12 });
+  comprobar(s.resultado.estado === 'convergio', 'estado: ' + s.resultado.estado);
+  vectoresCerca(s.resultado.x, [1, 2, 3], 1e-9, 'x');
+  var paso = s.pasos.filter(function (p) { return p.tipo === 'iteracion'; })[0];
+  comprobar(paso.detalle.inversa === null && Array.isArray(paso.detalle.delta), 'en 3×3 no se usa la inversa');
+});
+
+prueba('Newton', 'Jacobiano singular en x₀=(0,0) → estado "jacobiano-singular" y aviso', function () {
+  // J = [[2x, 2y], [eˣ, −1]] en (0,0) = [[0, 0], [1, −1]] → det = 0
+  var s = resolverNewton(sistemaDesde('x^2 + y^2 = 4\ne^x - y = 1'), { x0: [0, 0] });
+  comprobar(s.resultado.estado === 'jacobiano-singular', 'estado: ' + s.resultado.estado);
+  comprobar(tieneAviso(s, 'jacobiano-singular'), 'falta el aviso');
+  comprobar(!s.resultado.convergio, 'no debía marcar convergencia');
+});
+
+prueba('Newton', 'Raíz de negativo (sqrt(x) con x<0) → estado "error-evaluacion"', function () {
+  var s = resolverNewton(sistemaDesde('sqrt(x) + y = 3\nx - y = 1'), { x0: [-4, 0] });
+  comprobar(s.resultado.estado === 'error-evaluacion', 'estado: ' + s.resultado.estado);
+  comprobar(tieneAviso(s, 'error-evaluacion'), 'falta el aviso');
+});
+
+prueba('Newton', 'Sin solución real (x²+y²+1=0) → no converge y lo dice', function () {
+  var s = resolverNewton(sistemaDesde('x^2 + y^2 + 1 = 0\nx - y = 0'), { x0: [1, 0.5] });
+  comprobar(!s.resultado.convergio, 'no debía converger');
+  comprobar(s.avisos.some(function (a) { return a.tipo === 'advertencia'; }), 'falta la advertencia');
+});
+
+prueba('Newton', 'x₀ obligatorio, de tamaño correcto; sistema vacío → error amable', function () {
+  var sis = sistemaDesde('x^2 + y^2 = 4\ne^x - y = 1');
+  var sinX0 = resolverNewton(sis, {});
+  comprobar(tieneError(sinX0) && tieneAviso(sinX0, 'falta-x0'), 'sin x₀ debía fallar');
+  comprobar(tieneAviso(resolverNewton(sis), 'falta-x0'), 'sin opciones debía fallar');
+  comprobar(tieneError(resolverNewton(sis, { x0: [1] })), 'x₀ corto');
+  comprobar(tieneError(resolverNewton(null, {})), 'sin sistema');
+});
+
 // ======================= Ejecutor =======================
 
 // Corre todas las pruebas y devuelve [{ grupo, nombre, paso, mensaje }].
