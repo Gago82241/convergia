@@ -176,6 +176,188 @@ prueba('L·U', 'Devuelve el formato { resultado, pasos, iteraciones, avisos }', 
   numerosCerca(operaciones[0].lambda, 2, undefined, 'λ de f2 ← f2 + λ·f1');
 });
 
+// ============ Diagonal dominante y permutación (compartido) ============
+
+function tieneAviso(salida, codigo) {
+  return salida.avisos.some(function (a) { return a.codigo === codigo; });
+}
+
+// Opciones exigentes para que las pruebas comparen con 6 decimales.
+var PRECISO = { tolerancia: 1e-10, maxIteraciones: 500 };
+
+prueba('Dominancia', '[[10,1,2],[4,6,-1],[-2,3,8]] es diagonal dominante', function () {
+  comprobar(revisarDominanciaDiagonal([[10, 1, 2], [4, 6, -1], [-2, 3, 8]]).cumple, 'debía cumplir');
+});
+
+prueba('Dominancia', 'No estricta (|4| = 3+1) no cuenta como dominante', function () {
+  var r = revisarDominanciaDiagonal([[4, 3, 0], [3, 4, -1], [0, -1, 4]]);
+  comprobar(!r.cumple, 'no debía cumplir');
+  comprobar(!r.filas[1].cumple && r.filas[0].cumple && r.filas[2].cumple, 'solo la fila 2 falla');
+});
+
+prueba('Dominancia', '[[6,-2,1],[1,0,4],[-2,5,0]] → permutación (ec.1, ec.3, ec.2)', function () {
+  var orden = buscarPermutacionDominante([[6, -2, 1], [1, 0, 4], [-2, 5, 0]]);
+  vectoresCerca(orden, [0, 2, 1], 0, 'orden');
+});
+
+prueba('Dominancia', '[[1,3],[1,2]] → ninguna permutación sirve (null)', function () {
+  comprobar(buscarPermutacionDominante([[1, 3], [1, 2]]) === null, 'debía ser null');
+});
+
+// ======================= Jacobi =======================
+
+prueba('Jacobi', '[[6,-2,1],[1,0,4],[-2,5,0]]·x=[4.6,14.5,8.7] → permuta filas, x=[0.9,2.1,3.4]', function () {
+  var A = [[6, -2, 1], [1, 0, 4], [-2, 5, 0]];
+  var s = resolverJacobi(A, [4.6, 14.5, 8.7], PRECISO);
+  comprobar(s.resultado.convergio, 'no convergió');
+  vectoresCerca(s.resultado.orden, [0, 2, 1], 0, 'orden');
+  vectoresCerca(s.resultado.x, [0.9, 2.1, 3.4], 1e-6, 'x');
+  comprobar(s.avisos.some(function (a) { return a.tipo === 'info'; }), 'falta el aviso de la permutación');
+  matricesCerca(A, [[6, -2, 1], [1, 0, 4], [-2, 5, 0]], 0, 'A original (no debe cambiar)');
+});
+
+prueba('Jacobi', '[[10,1,2],[4,6,-1],[-2,3,8]]·x=[3,9,51] → x=[-1,3,5], sin permutar', function () {
+  var s = resolverJacobi([[10, 1, 2], [4, 6, -1], [-2, 3, 8]], [3, 9, 51], PRECISO);
+  comprobar(s.resultado.estado === 'convergio' && s.resultado.orden === null, 'debía converger sin permutar');
+  comprobar(!tieneAviso(s, 'no-dominante'), 'no debía avisar de dominancia');
+  vectoresCerca(s.resultado.x, [-1, 3, 5], 1e-6, 'x');
+  comprobar(s.resultado.residuo < 1e-6, 'residuo grande: ' + s.resultado.residuo);
+});
+
+prueba('Jacobi', 'Primera iteración desde (0,0,0): x⁽¹⁾ = (3/10, 9/6, 51/8)', function () {
+  var s = resolverJacobi([[10, 1, 2], [4, 6, -1], [-2, 3, 8]], [3, 9, 51], PRECISO);
+  vectoresCerca(s.iteraciones[0].x, [0, 0, 0], 0, 'x⁽⁰⁾');
+  vectoresCerca(s.iteraciones[1].x, [0.3, 1.5, 6.375], undefined, 'x⁽¹⁾');
+  numerosCerca(s.iteraciones[1].error, 6.375, undefined, 'error⁽¹⁾ = max|Δx|');
+});
+
+prueba('Jacobi', '[[2,5,-2],[1,-1,-3],[3,-1,1]]·x=[-6,6,4] → x=[1,-2,-1]', function () {
+  var s = resolverJacobi([[2, 5, -2], [1, -1, -3], [3, -1, 1]], [-6, 6, 4], PRECISO);
+  comprobar(s.resultado.convergio, 'no convergió');
+  vectoresCerca(s.resultado.x, [1, -2, -1], 1e-6, 'x');
+});
+
+prueba('Jacobi', 'Electrónica → ≈ (99.80, 37.21, 87.16)', function () {
+  var s = resolverJacobi([[8, 2, 1], [2, 6, 1], [1, 2, 5]], [960, 510, 610], PRECISO);
+  vectoresCerca(s.resultado.x, [99.80, 37.21, 87.16], 0.005, 'x');
+});
+
+prueba('Jacobi', 'Criterio de error relativo (%) también converge', function () {
+  var s = resolverJacobi([[10, 1, 2], [4, 6, -1], [-2, 3, 8]], [3, 9, 51],
+    { tolerancia: 1e-8, criterio: 'relativo', maxIteraciones: 500 });
+  comprobar(s.resultado.convergio && s.resultado.criterio === 'relativo', 'no convergió');
+  vectoresCerca(s.resultado.x, [-1, 3, 5], 1e-6, 'x');
+});
+
+prueba('Jacobi', 'No dominante y sin permutación posible → calcula igual y explica la fila que falla', function () {
+  var s = resolverJacobi([[1, 3], [1, 2]], [4, 3]);
+  comprobar(s.resultado !== null, 'no debía bloquear el cálculo');
+  comprobar(tieneAviso(s, 'no-dominante'), 'falta el aviso de dominancia');
+  var aviso = s.avisos.filter(function (a) { return a.codigo === 'no-dominante'; })[0];
+  comprobar(aviso.tipo === 'advertencia', 'debía ser advertencia, no error');
+  comprobar(aviso.mensaje.indexOf('fila 1: |1| no es mayor que 3') !== -1, 'mensaje: ' + aviso.mensaje);
+  comprobar(aviso.mensaje.indexOf('fila 2') === -1, 'la fila 2 sí cumple (2 > 1)');
+  comprobar(aviso.mensaje.indexOf('suficiente, no necesaria') !== -1, 'debe aclarar que es condición suficiente');
+  // El error crece (radio espectral √1.5 > 1): llega al tope y debe decir que probablemente diverge.
+  comprobar(s.resultado.estado === 'tope', 'estado: ' + s.resultado.estado);
+  var tope = s.avisos.filter(function (a) { return a.codigo === 'sin-convergencia'; })[0];
+  comprobar(tope && tope.mensaje.indexOf('probablemente el método diverge') !== -1, 'falta decir que diverge');
+});
+
+prueba('Jacobi', '[[1,5],[1,2]] (no dominante) → estado "diverge" y aviso claro', function () {
+  var s = resolverJacobi([[1, 5], [1, 2]], [6, 3]);
+  comprobar(s.resultado.estado === 'diverge' && !s.resultado.convergio, 'estado: ' + s.resultado.estado);
+  comprobar(tieneAviso(s, 'divergencia'), 'falta el aviso de divergencia');
+});
+
+prueba('Jacobi', 'Tope de iteraciones alcanzado → aviso "sin-convergencia"', function () {
+  var s = resolverJacobi([[10, 1, 2], [4, 6, -1], [-2, 3, 8]], [3, 9, 51],
+    { tolerancia: 1e-12, maxIteraciones: 3 });
+  comprobar(s.resultado.estado === 'tope' && s.resultado.iteracionesRealizadas === 3, 'debía parar en 3');
+  comprobar(tieneAviso(s, 'sin-convergencia'), 'falta el aviso');
+  var tope = s.avisos.filter(function (a) { return a.codigo === 'sin-convergencia'; })[0];
+  comprobar(tope.mensaje.indexOf('Aumenta el máximo de iteraciones') !== -1, 'aquí sí converge: debe sugerir más iteraciones');
+});
+
+prueba('Jacobi', '0 en la diagonal sin permutación posible → error "diagonal-cero"', function () {
+  var s = resolverJacobi([[0, 2], [1, 3]], [2, 4]);
+  comprobar(tieneError(s) && tieneAviso(s, 'diagonal-cero'), 'debía avisar del 0 en la diagonal');
+});
+
+prueba('Jacobi', 'Opciones inválidas (ε ≤ 0, x₀ de otro tamaño, iteraciones 0) → error', function () {
+  var A = [[10, 1, 2], [4, 6, -1], [-2, 3, 8]], b = [3, 9, 51];
+  comprobar(tieneError(resolverJacobi(A, b, { tolerancia: 0 })), 'ε = 0');
+  comprobar(tieneError(resolverJacobi(A, b, { x0: [0, 0] })), 'x₀ corto');
+  comprobar(tieneError(resolverJacobi(A, b, { maxIteraciones: 0 })), 'iteraciones = 0');
+  comprobar(tieneError(resolverJacobi([[1, 'x'], [2, 3]], [1, 2])), 'letras en A');
+});
+
+// ======================= Gauss-Seidel / SOR =======================
+
+prueba('Gauss-Seidel', '[[6,-2,1],[1,0,4],[-2,5,0]] → permuta filas, x=[0.9,2.1,3.4]', function () {
+  var s = resolverGaussSeidel([[6, -2, 1], [1, 0, 4], [-2, 5, 0]], [4.6, 14.5, 8.7], PRECISO);
+  comprobar(s.resultado.convergio && s.resultado.metodo === 'Gauss-Seidel', 'no convergió');
+  vectoresCerca(s.resultado.x, [0.9, 2.1, 3.4], 1e-6, 'x');
+});
+
+prueba('Gauss-Seidel', '[[10,1,2],[4,6,-1],[-2,3,8]]·x=[3,9,51] → x=[-1,3,5]', function () {
+  var s = resolverGaussSeidel([[10, 1, 2], [4, 6, -1], [-2, 3, 8]], [3, 9, 51], PRECISO);
+  vectoresCerca(s.resultado.x, [-1, 3, 5], 1e-6, 'x');
+});
+
+prueba('Gauss-Seidel', 'Primera iteración usa los valores nuevos: x⁽¹⁾ = (0.3, 1.3, 5.9625)', function () {
+  var s = resolverGaussSeidel([[10, 1, 2], [4, 6, -1], [-2, 3, 8]], [3, 9, 51], PRECISO);
+  // x₂ = (9 − 4·0.3)/6 = 1.3 ;  x₃ = (51 + 2·0.3 − 3·1.3)/8 = 5.9625
+  vectoresCerca(s.iteraciones[1].x, [0.3, 1.3, 5.9625], undefined, 'x⁽¹⁾');
+});
+
+prueba('Gauss-Seidel', '[[2,5,-2],[1,-1,-3],[3,-1,1]]·x=[-6,6,4] → x=[1,-2,-1]', function () {
+  var s = resolverGaussSeidel([[2, 5, -2], [1, -1, -3], [3, -1, 1]], [-6, 6, 4], PRECISO);
+  vectoresCerca(s.resultado.x, [1, -2, -1], 1e-6, 'x');
+});
+
+prueba('Gauss-Seidel', 'Necesita menos iteraciones que Jacobi en el mismo sistema', function () {
+  var A = [[10, 1, 2], [4, 6, -1], [-2, 3, 8]], b = [3, 9, 51];
+  var gs = resolverGaussSeidel(A, b, PRECISO).resultado.iteracionesRealizadas;
+  var j = resolverJacobi(A, b, PRECISO).resultado.iteracionesRealizadas;
+  comprobar(gs < j, 'Gauss-Seidel: ' + gs + ', Jacobi: ' + j);
+});
+
+prueba('SOR', 'ω=1.25, x₀=(1,1,1): 4x₁+3x₂=24; 3x₁+4x₂−x₃=30; −x₂+4x₃=−24 → (3, 4, −5)', function () {
+  var A = [[4, 3, 0], [3, 4, -1], [0, -1, 4]], b = [24, 30, -24];
+  // No es dominante estricta (fila 2: 4 = 3+1): avisa, pero calcula y converge.
+  var s = resolverGaussSeidel(A, b,
+    { omega: 1.25, x0: [1, 1, 1], tolerancia: 1e-10, maxIteraciones: 500 });
+  var aviso = s.avisos.filter(function (a) { return a.codigo === 'no-dominante'; })[0];
+  comprobar(aviso && aviso.mensaje.indexOf('fila 2: |4| no es mayor que 3 + 1 = 4') !== -1,
+    'mensaje: ' + (aviso && aviso.mensaje));
+  comprobar(s.resultado.estado === 'convergio', 'estado: ' + s.resultado.estado);
+  vectoresCerca(s.resultado.x, [3, 4, -5], 1e-6, 'x');
+  // Primera iteración del libro (Burden): (6.3125, 3.5195313, −6.6501465)
+  vectoresCerca(s.iteraciones[1].x, [6.3125, 3.5195313, -6.6501465], 1e-6, 'x⁽¹⁾');
+});
+
+prueba('SOR', 'ω=1.2: 4x₁+x₂−x₃=12; −x₁+3x₂+x₃=−8; 2x₁+2x₂+5x₃=14 → (4, −2, 2)', function () {
+  var s = resolverGaussSeidel([[4, 1, -1], [-1, 3, 1], [2, 2, 5]], [12, -8, 14],
+    { omega: 1.2, tolerancia: 1e-10, maxIteraciones: 500 });
+  comprobar(s.resultado.convergio, 'no convergió');
+  vectoresCerca(s.resultado.x, [4, -2, 2], 1e-6, 'x');
+  comprobar(s.resultado.metodo.indexOf('sobrerrelajación') !== -1, 'nombre: ' + s.resultado.metodo);
+});
+
+prueba('SOR', 'ω fuera de (0, 2) → error "omega-invalido"', function () {
+  var A = [[4, 1, -1], [-1, 3, 1], [2, 2, 5]], b = [12, -8, 14];
+  [0, 2, -1, 2.5, NaN].forEach(function (omega) {
+    var s = resolverGaussSeidel(A, b, { omega: omega });
+    comprobar(tieneError(s) && tieneAviso(s, 'omega-invalido'), 'ω = ' + omega + ' debía fallar');
+  });
+});
+
+prueba('SOR', '[[1,5],[1,2]] (no dominante) → estado "diverge" y aviso claro', function () {
+  var s = resolverGaussSeidel([[1, 5], [1, 2]], [6, 3]);
+  comprobar(s.resultado.estado === 'diverge' && tieneAviso(s, 'divergencia'), 'debía divergir');
+});
+
 // ======================= Ejecutor =======================
 
 // Corre todas las pruebas y devuelve [{ grupo, nombre, paso, mensaje }].
