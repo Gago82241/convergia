@@ -119,3 +119,17 @@ Al final comprueba que `F(x) ≈ 0` (residuo).
 - *¿Por qué Newton necesita un buen valor inicial?* Porque usa la recta tangente (la derivada) en el punto actual. Si el punto está lejos, la tangente puede mandar el siguiente punto a cualquier lado. Por ejemplo, en `x² + y² = 4, eˣ − y = 1` con `x₀ = (0, 0)` el jacobiano es singular y no se puede ni empezar.
 - *¿Por qué converge tan rápido (4 o 5 iteraciones)?* Newton tiene convergencia **cuadrática** cerca de la solución: los decimales correctos se duplican más o menos en cada iteración.
 - *¿Qué hace math.js exactamente?* Solo convierte el texto en un árbol, deriva y evalúa las expresiones. La fórmula de Newton, la inversa 2×2, el L·U del caso 3×3 y el criterio de parada son código propio.
+
+---
+
+## Interfaz — `js/app.js`, `js/ui/`, `js/ejemplos.js`
+
+**Regla de oro:** la interfaz nunca calcula. Llama a `resolverLU`, `resolverJacobi`, `resolverGaussSeidel` o `resolverNewton` y **dibuja** lo que devuelven (`resultado`, `pasos`, `iteraciones`, `avisos`).
+
+- **`app.js`**: guarda el **estado** (método elegido, lo que escribió el usuario, parámetros, decimales y el último resultado) y cambia entre las 3 pantallas: inicio, problema y resultado. Usa el `#` de la dirección (`#inicio`, `#problema`, `#resultado`) para que el botón Atrás del celular funcione, también al abrir con doble clic.
+- **`menu.js`**: la portada. La **escalera de convergencia no está dibujada a mano**: llama a `resolverGaussSeidel` sobre `4x + y = 11, x + 3y = 11` (solución (2, 3)) y une los puntos de cada iteración. Como Gauss-Seidel cambia primero x y luego y, cada iteración es un paso horizontal (cae sobre la recta 1) y uno vertical (cae sobre la recta 2).
+- **`formularios.js`**: el usuario escribe las ecuaciones como texto o llena la cuadrícula. La vista previa **"Así lo entendí"** muestra la matriz aumentada `[A | b]`, o las ecuaciones y la Jacobiana en Newton, para que el usuario confirme que se leyó bien antes de resolver. Al cambiar entre texto y cuadrícula, los datos pasan de un formato al otro.
+- **`resultados.js`**: arriba, la respuesta destacada y el estado (convergió, no convergió, diverge…). Debajo, el procedimiento: cada paso con su **nota al margen** que explica el porqué. Las iteraciones se dibujan solo al abrirlas, para no generar cientos de fórmulas de golpe en el celular.
+- **`ejemplos.js`**: los ejemplos de clase como datos. Los problemas de contexto activan "las incógnitas son cantidades", y así la app avisa si sale una cantidad negativa (muebles: s = −15).
+- **Lectura de lineales (`analizarSistemaLineal`)**: si la ecuación es lineal, la derivada respecto de cada incógnita es un número fijo, y ese número es el coeficiente. `b = −F(0, …, 0)`. Si una derivada todavía tiene incógnitas (`xy`, `x²`), la ecuación no es lineal.
+- **Fuentes locales** (`vendor/fuentes/`): CMU Serif (Computer Modern, la letra de LaTeX) para títulos y Atkinson Hyperlegible para el texto. Ambas tienen licencia OFL y tildes verificadas. Sin internet la app se ve igual.

@@ -525,6 +525,82 @@ prueba('Newton', 'x₀ obligatorio, de tamaño correcto; sistema vacío → erro
   comprobar(tieneError(resolverNewton(null, {})), 'sin sistema');
 });
 
+// ======================= Parser de sistemas lineales =======================
+
+function linealDesde(texto) {
+  var r = analizarSistemaLineal(texto);
+  comprobar(!r.error, 'el parser falló: ' + r.error);
+  return r.sistema;
+}
+
+prueba('Parser lineal', '2x - 3y + z = 3 … → A y b de las diapositivas', function () {
+  var s = linealDesde('2x - 3y + z = 3\n-4x + 9y + 2z = 4\n6x - 12y - 2z = -2');
+  comprobar(s.variables.join(',') === 'x,y,z', 'variables: ' + s.variables);
+  matricesCerca(s.A, [[2, -3, 1], [-4, 9, 2], [6, -12, -2]], 1e-12, 'A');
+  vectoresCerca(s.b, [3, 4, -2], 1e-12, 'b');
+});
+
+prueba('Parser lineal', 'Variables faltantes, términos a ambos lados, coma decimal y x₁…', function () {
+  var s = linealDesde('x + y = 3\n2y = x - 0,5');               // 2y − x + 0.5 = 0
+  matricesCerca(s.A, [[1, 1], [-1, 2]], 1e-12, 'A');
+  vectoresCerca(s.b, [3, -0.5], 1e-12, 'b');
+  var s4 = linealDesde('4x1 + x2 = 1\nx1 + 4x2 + x3 = 2\nx2 + 4x3 + x4 = 3\nx3 + 4x4 = 4');
+  comprobar(s4.variables.join(',') === 'x1,x2,x3,x4', 'variables: ' + s4.variables);
+  vectoresCerca(s4.A[1], [1, 4, 1, 0], 1e-12, 'fila 2');
+});
+
+prueba('Parser lineal', 'Muebles con m, s, e: "e" es incógnita y se respeta el orden → (30, −15, 45)', function () {
+  var s = linealDesde('5m + 2s + 4e = 300\n3m + 2s + 4e = 240\n2m + s + 3e = 180');
+  comprobar(s.variables.join(',') === 'm,s,e', 'variables: ' + s.variables);
+  vectoresCerca(resolverLU(s.A, s.b).resultado.x, [30, -15, 45], 1e-9, 'x');
+});
+
+prueba('Parser lineal', 'Electrónica con t, r, c → ≈ (99.80, 37.21, 87.16)', function () {
+  var s = linealDesde('8t + 2r + c = 960\n2t + 6r + c = 510\nt + 2r + 5c = 610');
+  comprobar(s.variables.join(',') === 't,r,c', 'variables: ' + s.variables);
+  vectoresCerca(resolverLU(s.A, s.b).resultado.x, [99.80, 37.21, 87.16], 0.005, 'x');
+});
+
+prueba('Parser lineal', 'Rechaza sistemas no lineales, no cuadrados o mal escritos', function () {
+  comprobar(analizarSistemaLineal('xy + y = 3\nx - y = 1').error, 'xy no es lineal');
+  comprobar(analizarSistemaLineal('x^2 + y = 3\nx - y = 1').error, 'x² no es lineal');
+  comprobar(analizarSistemaLineal('sen(x) + y = 3\nx - y = 1').error, 'sen no es lineal');
+  comprobar(analizarSistemaLineal('x + y + z = 3\nx - y = 1').error, '3 incógnitas, 2 ecuaciones');
+  comprobar(analizarSistemaLineal('x + y = 3').error, 'una sola ecuación');
+  comprobar(analizarSistemaLineal('x + = 3\nx - y = 1').error, 'mal escrita');
+});
+
+prueba('Parser lineal', 'Cuadrícula → texto → cuadrícula conserva los datos', function () {
+  var A = [[5, 2, 4], [3, 2, 4], [2, 1, 3]], b = [300, 240, 180];
+  var texto = sistemaLinealATexto(A, b);
+  comprobar(texto.split('\n')[0] === '5x + 2y + 4z = 300', 'texto: ' + texto.split('\n')[0]);
+  var s = linealDesde(texto);
+  matricesCerca(s.A, A, 1e-12, 'A');
+  vectoresCerca(s.b, b, 1e-12, 'b');
+  var conCeros = sistemaLinealATexto([[1, 0], [-1, -2.5]], [0, -1]);
+  comprobar(conCeros === 'x = 0\n-x - 2.5y = -1', 'texto: ' + conCeros);
+});
+
+// ======================= Números =======================
+
+prueba('Números', 'leerNumero acepta coma, punto, signo, científica y fracciones', function () {
+  numerosCerca(leerNumero('1,5'), 1.5, 0, '1,5');
+  numerosCerca(leerNumero(' -2.25 '), -2.25, 0, '-2.25');
+  numerosCerca(leerNumero('1e-6'), 1e-6, 0, '1e-6');
+  numerosCerca(leerNumero('1/3'), 1 / 3, 1e-15, '1/3');
+  numerosCerca(leerNumero('−4'), -4, 0, 'menos tipográfico');
+  comprobar(isNaN(leerNumero('')) && isNaN(leerNumero('abc')) && isNaN(leerNumero('1/0')) &&
+    isNaN(leerNumero('1,2,3')), 'debía rechazar vacío, letras, 1/0 y 1,2,3');
+});
+
+prueba('Números', 'formatearNumero respeta los decimales y no muestra "-0"', function () {
+  comprobar(formatearNumero(99.80392, 2) === '99.80', formatearNumero(99.80392, 2));
+  comprobar(formatearNumero(2, 4) === '2.0000', formatearNumero(2, 4));
+  comprobar(formatearNumero(-0.00001, 4) === '0.0000', formatearNumero(-0.00001, 4));
+  comprobar(formatearNumero(NaN) === '—', 'NaN');
+  comprobar(formatearCientifico(1.234e-7) === '1.23 × 10^-7', formatearCientifico(1.234e-7));
+});
+
 // ======================= Ejecutor =======================
 
 // Corre todas las pruebas y devuelve [{ grupo, nombre, paso, mensaje }].

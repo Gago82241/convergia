@@ -395,3 +395,43 @@ function iterarHastaConverger(sistema, calcularSiguiente) {
     avisos: avisos
   };
 }
+
+// =====================================================================
+// Números que escribe el usuario y números que se muestran
+// =====================================================================
+
+// Lee un número escrito por el usuario. Acepta coma o punto decimal
+// ("1,5" o "1.5"), signo, notación científica (1e-6) y fracciones (1/3).
+// Devuelve NaN si no es un número (la interfaz explica el error).
+function leerNumero(texto) {
+  var limpio = String(texto === undefined || texto === null ? '' : texto)
+    .trim().replace(/\s+/g, '').replace(/−/g, '-').replace(',', '.');
+  var numero = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+  if (numero.test(limpio)) { return Number(limpio); }
+  var fraccion = /^([+-]?(?:\d+\.?\d*|\.\d+))\/((?:\d+\.?\d*|\.\d+))$/.exec(limpio);
+  if (fraccion && Number(fraccion[2]) !== 0) { return Number(fraccion[1]) / Number(fraccion[2]); }
+  return NaN;
+}
+
+// Muestra un número con los decimales elegidos (2, 4, 6 u 8).
+// Usa punto decimal: la coma se reserva para separar componentes, (2.5, 3).
+function formatearNumero(valor, decimales) {
+  if (typeof valor !== 'number' || isNaN(valor)) { return '—'; }
+  if (!isFinite(valor)) { return valor > 0 ? '∞' : '−∞'; }
+  var d = decimales === undefined ? 4 : decimales;
+  if (Math.abs(valor) >= 1e9) { return formatearCientifico(valor); }
+  var texto = valor.toFixed(d);
+  if (Number(texto) === 0) { texto = (0).toFixed(d); }   // "-0.0000" → "0.0000"
+  return texto;
+}
+
+// Errores y residuos suelen ser diminutos (1e-12): en notación científica
+// se ve cuánto valen de verdad, en vez de un "0.0000" engañoso.
+function formatearCientifico(valor) {
+  if (typeof valor !== 'number' || isNaN(valor)) { return '—'; }
+  if (!isFinite(valor)) { return valor > 0 ? '∞' : '−∞'; }
+  if (valor === 0) { return '0'; }
+  var partes = valor.toExponential(2).split('e');       // "1.23e-7" → ["1.23", "-7"]
+  if (Number(partes[1]) === 0) { return partes[0]; }      // 7.65 × 10^0 → 7.65
+  return partes[0] + ' × 10^' + Number(partes[1]);
+}

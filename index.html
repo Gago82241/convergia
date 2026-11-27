@@ -2,17 +2,56 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Convergia — Análisis Numérico</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Convergia: resuelve sistemas de ecuaciones con L·U, Jacobi, Gauss-Seidel/SOR y Newton-Raphson, y mira cada paso del procedimiento.">
+  <meta name="theme-color" content="#F2F6F5">
+  <title>Convergia — Sistemas de ecuaciones paso a paso</title>
+  <!-- Todo local (vendor/): la app funciona sin internet -->
+  <link rel="stylesheet" href="vendor/fuentes/fuentes.css">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="stylesheet" href="css/estilos.css">
+  <script>
+    // Aplica el tema guardado ANTES de pintar, para que no parpadee.
+    (function () {
+      var guardado = null;
+      try { guardado = localStorage.getItem('convergia-tema'); } catch (e) {}
+      var oscuro = guardado ? guardado === 'oscuro'
+        : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-tema', oscuro ? 'oscuro' : 'claro');
+    })();
+  </script>
 </head>
 <body>
-  <main id="app">
-    <h1>Convergia</h1>
-    <p>En construcción.</p>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+
+  <header class="barra">
+    <a class="marca" href="#inicio">Convergia</a>
+    <div class="barra-controles">
+      <label class="control-decimales">
+        <span>Decimales</span>
+        <select id="selector-decimales">
+          <option value="2">2</option>
+          <option value="4" selected>4</option>
+          <option value="6">6</option>
+          <option value="8">8</option>
+        </select>
+      </label>
+      <button type="button" id="boton-tema" class="boton-icono" aria-label="Cambiar a modo oscuro"></button>
+    </div>
+  </header>
+
+  <main id="contenido" tabindex="-1">
+    <section id="pantalla-inicio" class="pantalla" aria-labelledby="titulo-inicio"></section>
+    <section id="pantalla-problema" class="pantalla" aria-labelledby="titulo-problema" hidden></section>
+    <section id="pantalla-resultado" class="pantalla" aria-labelledby="titulo-resultado" hidden></section>
   </main>
 
+  <footer class="pie">
+    Proyecto de Análisis Numérico · Politécnico Colombiano Jaime Isaza Cadavid
+  </footer>
+
   <!-- Scripts clásicos (no módulos ES) para que funcione con doble clic -->
+  <script src="vendor/katex/katex.min.js"></script>
   <script src="vendor/mathjs/math.js"></script>
   <script src="js/utilidades.js"></script>
   <script src="js/parser.js"></script>
@@ -20,6 +59,8 @@
   <script src="js/metodos/jacobi.js"></script>
   <script src="js/metodos/gaussSeidel.js"></script>
   <script src="js/metodos/newton.js"></script>
+  <script src="js/ejemplos.js"></script>
+  <script src="js/ui/dom.js"></script>
   <script src="js/ui/menu.js"></script>
   <script src="js/ui/formularios.js"></script>
   <script src="js/ui/resultados.js"></script>
