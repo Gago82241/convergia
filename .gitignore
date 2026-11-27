@@ -1,0 +1,20 @@
+# Dependencias y entornos (no se suben nunca)
+node_modules/
+.venv/
+venv/
+__pycache__/
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.vscode/
+.idea/
+
+# Configuración local de Claude Code (no se comparte)
+.claude/settings.local.json
+
+# Vercel
+.vercel/

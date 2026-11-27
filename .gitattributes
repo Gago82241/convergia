@@ -1,0 +1,12 @@
+# Normaliza los finales de línea: en el repositorio todo queda con LF,
+# aunque se edite en Windows. Así git no marca cambios "fantasma".
+* text=auto eol=lf
+
+# Archivos binarios: git no debe tocarlos
+*.png   binary
+*.jpg   binary
+*.ico   binary
+*.pdf   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary

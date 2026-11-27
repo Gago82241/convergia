@@ -1,0 +1,1 @@
+// resultados.js: pendiente (interfaz).
