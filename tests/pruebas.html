@@ -1,1 +1,66 @@
-<!-- pruebas.html: pendiente -->
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Convergia — Pruebas del motor matemático</title>
+  <style>
+    /* Estilo mínimo: esta página es una herramienta interna, no la app. */
+    :root { color-scheme: light dark; --ok: #1a7f37; --mal: #c62828; }
+    body { font: 15px/1.5 system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.4rem; margin-bottom: .25rem; }
+    #resumen { font-weight: 600; padding: .6rem .9rem; border-radius: 6px; color: #fff; }
+    #resumen.ok { background: var(--ok); }
+    #resumen.mal { background: var(--mal); }
+    h2 { font-size: 1.1rem; margin-top: 1.5rem; }
+    ul { list-style: none; padding: 0; }
+    li { padding: .35rem .6rem; border-left: 4px solid; margin: .3rem 0; }
+    li.ok { border-color: var(--ok); }
+    li.mal { border-color: var(--mal); }
+    .detalle { display: block; color: var(--mal); font-family: ui-monospace, monospace; font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <h1>Pruebas del motor matemático</h1>
+  <p id="resumen">Ejecutando…</p>
+  <div id="lista"></div>
+
+  <!-- Mismo orden que en index.html: primero utilidades, luego los métodos -->
+  <script src="../js/utilidades.js"></script>
+  <script src="../js/metodos/lu.js"></script>
+  <script src="pruebas.js"></script>
+  <script>
+    // Dibuja los resultados agrupados por método.
+    var resultados = ejecutarPruebas();
+    var aprobadas = resultados.filter(function (r) { return r.paso; }).length;
+
+    var resumen = document.getElementById('resumen');
+    resumen.textContent = aprobadas + ' de ' + resultados.length + ' pruebas aprobadas';
+    resumen.className = aprobadas === resultados.length ? 'ok' : 'mal';
+
+    var lista = document.getElementById('lista');
+    var grupoActual = null;
+    var ul = null;
+    resultados.forEach(function (r) {
+      if (r.grupo !== grupoActual) {
+        grupoActual = r.grupo;
+        var h2 = document.createElement('h2');
+        h2.textContent = r.grupo;
+        lista.appendChild(h2);
+        ul = document.createElement('ul');
+        lista.appendChild(ul);
+      }
+      var li = document.createElement('li');
+      li.className = r.paso ? 'ok' : 'mal';
+      li.textContent = (r.paso ? '✔ ' : '✘ ') + r.nombre;
+      if (!r.paso) {
+        var detalle = document.createElement('span');
+        detalle.className = 'detalle';
+        detalle.textContent = r.mensaje;
+        li.appendChild(detalle);
+      }
+      ul.appendChild(li);
+    });
+  </script>
+</body>
+</html>
