@@ -601,6 +601,50 @@ prueba('Números', 'formatearNumero respeta los decimales y no muestra "-0"', fu
   comprobar(formatearCientifico(1.234e-7) === '1.23 × 10^-7', formatearCientifico(1.234e-7));
 });
 
+// ======================= Gráficas: curvas implícitas =======================
+
+prueba('Gráficas', 'Marching squares: los trozos de x² + y² = 4 caen sobre la circunferencia de radio 2', function () {
+  var segmentos = segmentosCurvaImplicita(function (x, y) { return x * x + y * y - 4; },
+    { xmin: -3, xmax: 3, ymin: -3, ymax: 3 }, 60);
+  comprobar(segmentos.length > 50, 'muy pocos segmentos: ' + segmentos.length);
+  segmentos.forEach(function (s) {
+    s.forEach(function (p) {
+      var r = Math.sqrt(p[0] * p[0] + p[1] * p[1]);
+      comprobar(Math.abs(r - 2) < 0.02, 'punto fuera de la curva: (' + p + '), r = ' + r);
+    });
+  });
+});
+
+prueba('Gráficas', 'Marching squares: en una recta la interpolación es exacta (4x + y = 11)', function () {
+  var segmentos = segmentosCurvaImplicita(function (x, y) { return 4 * x + y - 11; },
+    { xmin: 0, xmax: 4, ymin: 0, ymax: 4 }, 40);
+  comprobar(segmentos.length > 0, 'no hay segmentos');
+  segmentos.forEach(function (s) {
+    s.forEach(function (p) { numerosCerca(4 * p[0] + p[1], 11, 1e-9, '4x + y'); });
+  });
+});
+
+// ======================= Copiar procedimiento =======================
+
+prueba('Copiar', 'El texto de L·U (robótica) trae las operaciones y las sustituciones con números', function () {
+  var A = [[1, 1, 1], [9, 14, 38], [15, 200, 50]], b = [25, 410, 2030];
+  var contexto = { metodo: 'lu', sistema: { A: A, b: b, variables: ['x', 'y', 'z'] }, salida: resolverLU(A, b), decimales: 4 };
+  var texto = textoDePasos(pasosDelProcedimiento(contexto, 4));
+  comprobar(texto.indexOf('f2 ← f2 + (-9)·f1') !== -1, 'falta la operación f2: ' + texto.slice(0, 200));
+  comprobar(texto.indexOf('x = (25 − 1·8 − 1·5) / 1 = 12') !== -1, 'falta la sustitución de x');
+  comprobar(texto.indexOf('Por qué:') !== -1, 'faltan las notas');
+});
+
+prueba('Copiar', 'En los iterativos, cada iteración es un paso (Jacobi: 3 previos + una por iteración)', function () {
+  var A = [[10, 1, 2], [4, 6, -1], [-2, 3, 8]], b = [3, 9, 51];
+  var salida = resolverJacobi(A, b, { tolerancia: 1e-6 });
+  var contexto = { metodo: 'jacobi', sistema: { A: A, b: b, variables: ['x', 'y', 'z'] }, salida: salida, decimales: 4 };
+  var planos = aplanarPasos(pasosDelProcedimiento(contexto, 4));
+  // dominancia + tabla + una por iteración
+  comprobar(planos.length === 2 + salida.resultado.iteracionesRealizadas, 'pasos: ' + planos.length);
+  comprobar(planos[2].texto().indexOf('x(1) = (3 − 1·0 − 2·0) / 10 = 0.3') !== -1, 'iteración 1: ' + planos[2].texto());
+});
+
 // ======================= Ejecutor =======================
 
 // Corre todas las pruebas y devuelve [{ grupo, nombre, paso, mensaje }].

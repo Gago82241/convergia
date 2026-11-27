@@ -36,6 +36,7 @@ function mostrarPantalla() {
   if (nombre === 'resultado' && !estado.ultimo) { nombre = estado.metodo ? 'problema' : 'inicio'; }
   if (!pantallas[nombre]) { nombre = 'inicio'; }
 
+  detenerReproduccion();   // si el paso a paso estaba reproduciendo, se detiene al cambiar de pantalla
   Object.keys(pantallas).forEach(function (clave) { pantallas[clave].hidden = clave !== nombre; });
   if (nombre === 'inicio') { dibujarInicio(pantallas.inicio, accionesInicio); }
   if (nombre === 'problema') { dibujarFormulario(pantallas.problema, estado, accionesFormulario); }
@@ -145,6 +146,8 @@ botonTema.addEventListener('click', function () {
   document.documentElement.setAttribute('data-tema', nuevo);
   try { localStorage.setItem('convergia-tema', nuevo); } catch (e) {}
   pintarBotonTema();
+  // Las gráficas toman sus colores del tema: se redibujan con los nuevos.
+  if (!pantallas.resultado.hidden) { dibujarResultadoActual(); }
 });
 
 // ---------- Arranque ----------

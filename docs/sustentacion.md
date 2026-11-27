@@ -133,3 +133,22 @@ Al final comprueba que `F(x) ≈ 0` (residuo).
 - **`ejemplos.js`**: los ejemplos de clase como datos. Los problemas de contexto activan "las incógnitas son cantidades", y así la app avisa si sale una cantidad negativa (muebles: s = −15).
 - **Lectura de lineales (`analizarSistemaLineal`)**: si la ecuación es lineal, la derivada respecto de cada incógnita es un número fijo, y ese número es el coeficiente. `b = −F(0, …, 0)`. Si una derivada todavía tiene incógnitas (`xy`, `x²`), la ecuación no es lineal.
 - **Fuentes locales** (`vendor/fuentes/`): CMU Serif (Computer Modern, la letra de LaTeX) para títulos y Atkinson Hyperlegible para el texto. Ambas tienen licencia OFL y tildes verificadas. Sin internet la app se ve igual.
+
+---
+
+## Paso a paso, gráficas y copiar — `js/ui/procedimiento.js`, `js/ui/graficas.js`
+
+**Una sola descripción, tres vistas.** Cada paso del procedimiento se describe una vez como `{ titulo, nota, contenido(), texto() }`. De esa misma lista salen:
+- la **lista completa** (las iteraciones van en bloques plegables que se dibujan al abrirlos);
+- el **paso a paso**, donde cada iteración se vuelve un paso propio (`aplanarPasos`);
+- el texto de **"Copiar procedimiento"** (`textoDePasos`).
+
+Por eso las tres siempre dicen lo mismo.
+
+**Paso a paso:** guarda en qué paso va (`vistaProcedimiento.indice`). "Anterior" y "Siguiente" cambian ese número y redibujan solo ese paso. "Reproducir" usa `setInterval` para avanzar cada 2.5 s y se detiene al final, al tocar cualquier control o al salir de la pantalla. También funcionan las flechas del teclado y la barra para saltar a un paso.
+
+**Gráfica de error:** usa los errores de la tabla de iteraciones. El eje vertical es **logarítmico** porque el error baja de 10⁰ a 10⁻⁷: en escala normal todo se vería pegado al cero. La línea punteada verde es ε, y el método se detiene cuando el error queda por debajo.
+
+**Curvas del sistema 2×2 (marching squares):** una ecuación como `x² + y² = 4` no se puede despejar como una sola función y = f(x). Por eso se evalúa F(x, y) en una cuadrícula de 140 × 140 celdas. Si en dos esquinas vecinas F tiene signos distintos, la curva F = 0 pasa entre ellas, y el punto exacto se estima con interpolación lineal. Uniendo esos trocitos se dibuja la curva. Se saltan las celdas con valores enormes (asíntotas) para no dibujar líneas falsas. En Gauss-Seidel, el camino de las iteraciones es la misma escalera de la portada.
+
+**Copiar:** usa `navigator.clipboard`. Si el navegador no lo permite, usa el método antiguo: un cuadro de texto oculto con `document.execCommand('copy')`.

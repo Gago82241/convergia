@@ -29,13 +29,13 @@ js/metodos/           lu.js, jacobi.js, gaussSeidel.js, newton.js (matemática p
 js/utilidades.js      validaciones, dominancia diagonal, criterio de parada, formato de números
 js/parser.js          texto → matriz A y vector b / texto → F(x) y Jacobiana
 js/ejemplos.js        ejemplos de clase
-js/ui/                dom.js, menu.js, formularios.js, resultados.js
+js/ui/                dom.js, menu.js, formularios.js, resultados.js, procedimiento.js, graficas.js
 js/app.js             estado y navegación
-vendor/               mathjs, katex, fuentes (con sus licencias)
+vendor/               mathjs, katex, chartjs, fuentes (con sus licencias)
 tests/                pruebas.html + pruebas.js
 docs/sustentacion.md  explicación de cada parte del código
 ```
 
 ## Licencias de terceros
 
-math.js (Apache-2.0), KaTeX (MIT), CMU Serif y Atkinson Hyperlegible Next (SIL OFL 1.1). Cada licencia está junto a su archivo en `vendor/`.
+math.js (Apache-2.0), KaTeX (MIT), Chart.js (MIT), CMU Serif y Atkinson Hyperlegible Next (SIL OFL 1.1). Cada licencia está junto a su archivo en `vendor/`.

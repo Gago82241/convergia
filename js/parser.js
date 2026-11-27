@@ -118,7 +118,7 @@ function ecuacionAExpresion(texto, numero) {
   if (Number(derecha) === 0) {
     return { expresion: izquierda };           // "… = 0": se deja tal cual
   }
-  return { expresion: '(' + izquierda + ') - (' + derecha + ')' };
+  return { expresion: '(' + izquierda + ') - (' + derecha + ')', izquierda: izquierda, derecha: derecha };
 }
 
 // Recorre el árbol de una ecuación y separa los nombres de VARIABLES
@@ -182,7 +182,14 @@ function leerEcuaciones(lineas) {
       return { error: 'La ecuación ' + numero + ' está vacía.' };
     }
     try {
-      nodos.push(math.parse(conversion.expresion));
+      if (conversion.derecha !== undefined) {
+        // izquierda − derecha armado como árbol: math.js pone paréntesis solo donde
+        // hacen falta, y se muestra "x^2 + y^3 - 5" en vez de "(x^2 + y^3) - (5)".
+        nodos.push(new math.OperatorNode('-', 'subtract',
+          [math.parse(conversion.izquierda), math.parse(conversion.derecha)]));
+      } else {
+        nodos.push(math.parse(conversion.expresion));
+      }
     } catch (e) {
       return { error: 'La ecuación ' + numero + ' está mal escrita ("' + lineas[i] + '"). ' +
         'Revisa los paréntesis y los operadores, por ejemplo: 2x - 3y + z = 3' };

@@ -85,7 +85,7 @@ README.md
 
 **Gauss-Seidel / SOR:** `xᵢ^(k) = (1−ω)·xᵢ^(k−1) + (ω/aᵢᵢ)·[bᵢ − Σ_{j<i} aᵢⱼ xⱼ^(k) − Σ_{j>i} aᵢⱼ xⱼ^(k−1)]`. `0<ω<1` subrelajación, `ω=1` Gauss-Seidel, `1<ω<2` sobrerrelajación. Validar `0<ω<2`.
 
-**Convergencia iterativos:** diagonal dominante estricta `|aᵢᵢ| > Σ_{j≠i}|aᵢⱼ|` (condición *suficiente, no necesaria*). Si no se cumple, intentar una **permutación de filas** que la logre y mostrarla; si es imposible, avisar y dejar "forzar" el cálculo bajo advertencia. Extra: radio espectral de la matriz de iteración.
+**Convergencia iterativos:** diagonal dominante estricta `|aᵢᵢ| > Σ_{j≠i}|aᵢⱼ|` (condición *suficiente, no necesaria*). Si no se cumple, intentar una **permutación de filas** que la logre y mostrarla; si es imposible, calcular igual con un aviso claro de qué filas fallan y por qué (decisión de Diego: no se bloquea ni se pide "forzar"). Extra: radio espectral de la matriz de iteración.
 
 **Newton-Raphson para sistemas:** `xᵏ = xᵏ⁻¹ − J(xᵏ⁻¹)⁻¹ · F(xᵏ⁻¹)`. Para 2×2 mostrar la inversa por fórmula `1/(ad−bc)·[[d,−b],[−c,a]]`, como en clase. El usuario escribe las ecuaciones como texto (`x^2 + x*y - 10 = 0`); la **Jacobiana se deriva automáticamente** y se muestra simbólicamente. Si `det J ≈ 0` avisar (jacobiano singular).
 
@@ -139,13 +139,30 @@ Todo método debe pasar estas pruebas **antes** de tocar la interfaz. Valores de
 
 Casos límite que también se prueban: matriz singular, pivote 0, sistema no diagonal dominante, divergencia, ω fuera de (0,2), entradas vacías o con letras, ecuación mal escrita, jacobiano singular.
 
-## Plan por días
+## Plan por días (actualizado el vie 27)
 
-- **Jue 26:** crear repo y estructura, motor matemático de los 4 métodos + `tests/pruebas.html` en verde.
-- **Vie 27:** interfaz base (menú, formularios, resultado, paso a paso, "resolver otro").
-- **Sáb 28:** gráficas, diagnóstico de convergencia, ejemplos de clase, extras P1/P2.
-- **Dom 29:** pulido visual, celular, publicación con link, README, probar en otro dispositivo, guion de sustentación.
-- **Lun 30:** colchón y entrega. **Congelar funcionalidades el domingo por la noche.**
+- **Jue 26 – vie 27 (tarde):** motor matemático de los 4 métodos con pruebas, interfaz base y publicación en Vercel. ✅
+- **Vie 27 (noche):** Fase 3: paso a paso, gráficas, "Copiar procedimiento". ✅ (pendiente de que Diego lo pruebe)
+- **Sáb 28:** **Diego no trabaja.**
+- **Dom 29 (tarde-noche):** pulido visual con Impeccable (críticas en `docs/diseno/`) y Emil, revisión en celular real, probar en otro dispositivo, guion de sustentación. **Congelar funcionalidades el domingo por la noche.**
+- **Lun 30:** colchón y entrega.
+
+## Estado actual (vie 27, noche)
+
+**Hecho y probado** (`tests/pruebas.html`: 71 pruebas en verde; escenarios revisados en Chrome a 390 px y 1280 px, modo claro y oscuro, sin errores de consola):
+- Motor: L·U (Doolittle, pivoteo parcial si hay pivote 0, `det = (−1)^s·∏diag U`), Jacobi, Gauss-Seidel/SOR, Newton-Raphson 2×2 (inversa por fórmula) y 3×3 (J·Δ = F con L·U propio).
+- Iterativos: diagonal dominante y permutación automática de filas. Si ninguna permutación la logra, **se calcula igual** con un aviso que dice qué filas fallan (ya no existe "forzar"). Solo bloquea un 0 en la diagonal. Estados `convergio` / `diverge` / `tope`.
+- Newton: x₀ **obligatorio** (o el del ejemplo); acepta la escritura de las diapositivas (`xy`, `3xy^2`, `x sen(x)`, `ln`, `tg`); avisa jacobiano singular y puntos donde no se puede evaluar.
+- Parser lineal: texto ↔ A, b (en lineales `e` es incógnita; orden x, y, z alfabético o, si no, por aparición).
+- Interfaz: inicio con la escalera calculada por `gaussSeidel.js`; formulario con texto o cuadrícula y vista previa "Así lo entendí"; resultado destacado con avisos (incluye cantidades negativas en problemas de contexto); procedimiento con notas al margen en **lista completa** o **paso a paso** (Anterior / Siguiente / Reproducir, barra para saltar, flechas del teclado); gráfica de error logarítmica con la línea de ε; curvas/rectas 2×2 con el camino de las iteraciones (marching squares para curvas implícitas); "Copiar procedimiento"; "Resolver otro problema"; "Probar otro método con este problema"; selector de decimales; modo claro/oscuro.
+- `vendor/`: math.js 15.3.0, KaTeX 0.19.1, Chart.js 4.6.2, fuentes CMU Serif y Atkinson Hyperlegible Next (licencias incluidas).
+- Archivos extra respecto a la estructura original: `js/ejemplos.js`, `js/ui/dom.js`, `js/ui/procedimiento.js`.
+- Publicado en Vercel desde `main`.
+
+**Pendiente:**
+- Que Diego pruebe la Fase 3 y hacer merge `develop` → `main` para publicarla.
+- Domingo: pulido visual (Impeccable + Emil), revisión en celular real, guion de sustentación (`docs/sustentacion.md` ya explica cada archivo).
+- P2 opcionales si sobra tiempo: comparar métodos, exportar a PDF, historial en `localStorage`, radio espectral.
 
 ## Definición de "terminado" para cada hito
 
