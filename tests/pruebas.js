@@ -645,6 +645,43 @@ prueba('Copiar', 'En los iterativos, cada iteración es un paso (Jacobi: 3 previ
   comprobar(planos[2].texto().indexOf('x(1) = (3 − 1·0 − 2·0) / 10 = 0.3') !== -1, 'iteración 1: ' + planos[2].texto());
 });
 
+// ======================= Interfaz: lógica sin pantalla =======================
+
+prueba('Interfaz', 'La cuadrícula conserva los nombres del texto (muebles: m, s, e)', function () {
+  var problema = problemaVacio();
+  problema.texto = '5m + 2s + 4e = 300\n3m + 2s + 4e = 240\n2m + s + 3e = 180';
+  comprobar(textoACuadricula(problema), 'el texto debía pasar a la cuadrícula');
+  var lectura = leerCuadricula(problema);
+  comprobar(lectura.sistema.variables.join(',') === 'm,s,e', 'variables: ' + lectura.sistema.variables);
+  // Al pasar de vuelta a texto, siguen siendo m, s, e
+  comprobar(cuadriculaATexto(problema) && problema.texto.indexOf('5m + 2s + 4e = 300') === 0, 'texto: ' + problema.texto);
+  // Si cambia el tamaño, ya no aplican y se usan los de siempre
+  problema.n = 2;
+  comprobar(nombresDeLaCuadricula(problema).join(',') === 'x,y', 'tamaño 2: ' + nombresDeLaCuadricula(problema));
+});
+
+prueba('Interfaz', 'Muebles con "no negativas": advertencia, no verde, y "matemáticamente exacta"', function () {
+  var A = [[5, 2, 4], [3, 2, 4], [2, 1, 3]], b = [300, 240, 180];
+  var r = resolverLU(A, b).resultado;
+  var negativo = avisoNegativos(['m', 's', 'e'], r.x, 4);
+  comprobar(negativo && negativo.mensaje.indexOf('s = -15.0000') !== -1, 'aviso: ' + (negativo && negativo.mensaje));
+  var estadoR = describirEstado('lu', r, true);
+  comprobar(estadoR.clase === 'estado-advertencia', 'clase: ' + estadoR.clase);
+  comprobar(estadoR.texto.indexOf('matemáticamente exacta') !== -1 && estadoR.texto.indexOf('no válida') !== -1, 'texto: ' + estadoR.texto);
+  comprobar(describirEstado('lu', r, false).clase === 'estado-directo', 'sin la casilla debía ser verde');
+});
+
+prueba('Interfaz', 'No convergió / diverge se marcan "sin solución"; convergió no', function () {
+  var noDominante = [[1, 3], [1, 2]];
+  var tope = resolverJacobi(noDominante, [4, 3]).resultado;
+  var diverge = resolverJacobi([[1, 5], [1, 2]], [6, 3]).resultado;
+  var bien = resolverJacobi([[10, 1, 2], [4, 6, -1], [-2, 3, 8]], [3, 9, 51]).resultado;
+  comprobar(describirEstado('jacobi', tope, false).sinSolucion === true, 'tope');
+  comprobar(describirEstado('jacobi', diverge, false).sinSolucion === true, 'diverge');
+  comprobar(!describirEstado('jacobi', bien, false).sinSolucion, 'convergió no debía marcarse');
+  comprobar(describirEstado('jacobi', tope, false).etiqueta.indexOf('no es la solución') !== -1, 'etiqueta de la última aproximación');
+});
+
 // ======================= Ejecutor =======================
 
 // Corre todas las pruebas y devuelve [{ grupo, nombre, paso, mensaje }].

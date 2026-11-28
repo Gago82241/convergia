@@ -74,20 +74,57 @@ var accionesFormulario = {
 
 var accionesResultado = {
   resolverOtro: function () {
+    // Se guarda una copia antes de borrar, para poder deshacer.
+    var copia = { metodo: estado.metodo, problema: estado.problema, parametros: estado.parametros, ultimo: estado.ultimo };
     estado.problema = problemaVacio();
     estado.parametros = parametrosPorDefecto();
     estado.ultimo = null;
     irA('inicio');
+    mostrarAvisoDeshacer('Se borró el problema anterior.', function () {
+      estado.metodo = copia.metodo;
+      estado.problema = copia.problema;
+      estado.parametros = copia.parametros;
+      estado.ultimo = copia.ultimo;
+      irA('resultado');
+    });
   },
   editar: function () { irA('problema'); },
   cambiarMetodo: function (metodo) {
-    // Newton solo lee texto: si el sistema estaba en la cuadrícula, se pasa a texto.
-    if (estado.problema.modo === 'cuadricula') { cuadriculaATexto(estado.problema); }
-    if (metodo === 'newton') { estado.problema.modo = 'texto'; }
+    prepararDatosPara(metodo);
     abrirMetodo(metodo);
+  },
+  // Resuelve de una vez con otro método y los mismos datos (desde "Qué puedes intentar").
+  // Si algo falta (p. ej. x₀ de Newton), abre el formulario para completarlo.
+  resolverCon: function (metodo) {
+    prepararDatosPara(metodo);
+    estado.metodo = metodo;
+    var lectura = obtenerSistema(estado);
+    var datos = lectura.sistema ? leerParametros(estado, lectura.sistema.variables, metodo === 'newton') : null;
+    if (!datos || datos.error) { abrirMetodo(metodo); return; }
+    estado.ultimo = { metodo: metodo, sistema: lectura.sistema, salida: ejecutarMetodo(metodo, lectura.sistema, datos.opciones) };
+    irA('resultado');
   },
   metodosCompatibles: function () { return metodosCompatibles(); }
 };
+
+// Newton solo lee texto: si el sistema estaba en la cuadrícula, se pasa a texto.
+function prepararDatosPara(metodo) {
+  if (estado.problema.modo === 'cuadricula') { cuadriculaATexto(estado.problema); }
+  if (metodo === 'newton') { estado.problema.modo = 'texto'; }
+}
+
+// Aviso flotante con botón "Deshacer" que desaparece solo a los 8 segundos.
+var avisoDeshacer = null;
+function mostrarAvisoDeshacer(texto, alDeshacer) {
+  if (avisoDeshacer) { avisoDeshacer.remove(); }
+  var aviso = crear('div', { class: 'aviso-deshacer', role: 'status' }, [
+    crear('span', {}, texto),
+    crear('button', { type: 'button', class: 'boton', onclick: function () { aviso.remove(); alDeshacer(); } }, 'Deshacer')
+  ]);
+  document.body.appendChild(aviso);
+  avisoDeshacer = aviso;
+  setTimeout(function () { if (aviso.parentNode) { aviso.remove(); } }, 8000);
+}
 
 // Métodos que pueden resolver el mismo problema (sin contar el actual).
 function metodosCompatibles() {

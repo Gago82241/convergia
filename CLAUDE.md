@@ -159,9 +159,11 @@ Casos límite que también se prueban: matriz singular, pivote 0, sistema no dia
 - Archivos extra respecto a la estructura original: `js/ejemplos.js`, `js/ui/dom.js`, `js/ui/procedimiento.js`.
 - Publicado en Vercel desde `main`.
 
+**Diseño:** crítica con Impeccable en `docs/diseno/critica.md` (26/40). **Los 8 problemas P1 ya están aplicados** (vie 27, noche): marcadores de desplegables y resumen de parámetros, bordes de controles ≥3:1, Muebles como advertencia, resultados sin solución con "Qué puedes intentar", "Editar los datos" arriba, "Probar con otro método" como acción principal y "Resolver otro problema" con Deshacer, nombres propios en la cuadrícula (m, s, e), "cantidades no negativas".
+
 **Pendiente:**
 - Que Diego pruebe la Fase 3 y hacer merge `develop` → `main` para publicarla.
-- Domingo: pulido visual (Impeccable + Emil), revisión en celular real, guion de sustentación (`docs/sustentacion.md` ya explica cada archivo).
+- Domingo: decidir y aplicar P2 de `docs/diseno/critica.md`, identidad "cuaderno" y animaciones (Emil); revisión en celular real; guion de sustentación (`docs/sustentacion.md` ya explica cada archivo).
 - P2 opcionales si sobra tiempo: comparar métodos, exportar a PDF, historial en `localStorage`, radio espectral.
 
 ## Definición de "terminado" para cada hito

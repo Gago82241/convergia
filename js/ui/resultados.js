@@ -2,32 +2,53 @@
 // procedimiento (procedimiento.js) y acciones finales.
 // Solo DIBUJA lo que devolvió el método ({ resultado, pasos, iteraciones, avisos }).
 
-// Texto del estado final, para que quede claro si hay solución o no.
-function describirEstado(metodo, resultado) {
-  if (metodo === 'lu') { return { clase: 'estado-directo', texto: 'Solución exacta (método directo)', titulo: 'Solución' }; }
+// Avisos que explican por qué NO hay solución: se muestran dentro de la tarjeta.
+var CODIGOS_SIN_SOLUCION = ['sin-convergencia', 'divergencia', 'jacobiano-singular', 'error-evaluacion'];
+
+// Estado final en palabras, para que quede claro si hay solución o no.
+//   clase:        color de la tarjeta (verde, ámbar o rojo)
+//   sinSolucion:  true si el método no llegó a una solución (no se muestra como respuesta)
+//   etiqueta:     cómo se llaman los valores (también en el texto copiado)
+function describirEstado(metodo, resultado, hayNegativos) {
   var n = resultado.iteracionesRealizadas;
-  switch (resultado.estado) {
-    case 'convergio':
-      return { clase: 'estado-convergio', texto: 'Convergió en ' + n + (n === 1 ? ' iteración' : ' iteraciones'), titulo: 'Solución aproximada' };
-    case 'tope':
-      return { clase: 'estado-problema', texto: 'No convergió en ' + n + ' iteraciones', titulo: 'Última aproximación (no es la solución)' };
-    case 'diverge':
-      return { clase: 'estado-problema', texto: 'El método diverge', titulo: 'Último valor calculado (no es la solución)' };
-    case 'jacobiano-singular':
-      return { clase: 'estado-problema', texto: 'Se detuvo: el jacobiano es singular', titulo: 'Último punto válido' };
-    default:
-      return { clase: 'estado-problema', texto: 'Se detuvo: las ecuaciones no se pueden evaluar', titulo: 'Último punto válido' };
+  var iteraciones = n + (n === 1 ? ' iteración' : ' iteraciones');
+  if (metodo === 'lu' || resultado.estado === 'convergio') {
+    var base = metodo === 'lu' ? 'Solución exacta (método directo)' : 'Convergió en ' + iteraciones;
+    if (hayNegativos) {
+      // La solución es correcta matemáticamente, pero no sirve en el problema real.
+      return { clase: 'estado-advertencia', texto: metodo === 'lu'
+        ? 'Solución matemáticamente exacta, pero no válida en este problema'
+        : 'Convergió en ' + iteraciones + ', pero la solución no es válida en este problema',
+        titulo: 'Solución', etiqueta: 'Solución (no válida en el contexto)' };
+    }
+    return { clase: metodo === 'lu' ? 'estado-directo' : 'estado-convergio', texto: base,
+      titulo: metodo === 'lu' ? 'Solución' : 'Solución aproximada',
+      etiqueta: metodo === 'lu' ? 'Solución' : 'Solución aproximada' };
   }
+  var sinSolucion = { clase: 'estado-problema', sinSolucion: true, etiqueta: 'Última aproximación (no es la solución)' };
+  if (resultado.estado === 'tope') {
+    sinSolucion.texto = 'No convergió en ' + iteraciones;
+    sinSolucion.titulo = 'El método no llegó a la solución';
+  } else if (resultado.estado === 'diverge') {
+    sinSolucion.texto = 'El método diverge';
+    sinSolucion.titulo = 'El método se alejó de la solución';
+  } else {
+    sinSolucion.texto = resultado.estado === 'jacobiano-singular' ? 'Jacobiano singular' : 'Las ecuaciones no se pueden evaluar';
+    sinSolucion.titulo = 'Newton no pudo continuar';
+  }
+  return sinSolucion;
 }
 
 function tituloAviso(tipo) {
   return tipo === 'error' ? 'No se pudo resolver' : (tipo === 'advertencia' ? 'Atención' : 'Nota');
 }
 
+function nodoAviso(a) {
+  return crear('div', { class: 'aviso aviso-' + a.tipo }, [crear('strong', {}, tituloAviso(a.tipo)), crear('p', {}, a.mensaje)]);
+}
+
 function dibujarAvisos(avisos) {
-  return crear('div', {}, avisos.map(function (a) {
-    return crear('div', { class: 'aviso aviso-' + a.tipo }, [crear('strong', {}, tituloAviso(a.tipo)), crear('p', {}, a.mensaje)]);
-  }));
+  return crear('div', {}, avisos.map(nodoAviso));
 }
 
 // Problemas de contexto: una cantidad negativa no tiene sentido físico.
@@ -35,16 +56,20 @@ function avisoNegativos(variables, x, decimales) {
   var negativas = [];
   x.forEach(function (v, i) { if (v < -1e-9) { negativas.push(variables[i] + ' = ' + formatearNumero(v, decimales)); } });
   if (negativas.length === 0) { return null; }
-  return { tipo: 'advertencia', mensaje: 'La solución tiene cantidades negativas (' + negativas.join(', ') + '). ' +
-    'Matemáticamente es correcta, pero no es una solución físicamente válida para este problema.' };
+  return { tipo: 'advertencia', codigo: 'negativos', mensaje: 'La solución tiene cantidades negativas (' + negativas.join(', ') + '). ' +
+    'Matemáticamente es exacta, pero no es válida en este problema: las incógnitas son cantidades no negativas.' };
 }
 
+function avisoNegativosDe(contexto) {
+  if (!contexto.sinNegativos || !contexto.salida.resultado) { return null; }
+  return avisoNegativos(contexto.sistema.variables, contexto.salida.resultado.x, contexto.decimales);
+}
+
+// Todos los avisos (los del método más el de negativos), para el texto copiado.
 function avisosCompletos(contexto) {
   var avisos = contexto.salida.avisos.slice();
-  if (contexto.sinNegativos && contexto.salida.resultado) {
-    var negativo = avisoNegativos(contexto.sistema.variables, contexto.salida.resultado.x, contexto.decimales);
-    if (negativo) { avisos.unshift(negativo); }
-  }
+  var negativo = avisoNegativosDe(contexto);
+  if (negativo) { avisos.unshift(negativo); }
   return avisos;
 }
 
@@ -58,7 +83,9 @@ function dibujarResultado(contenedor, contexto, acciones) {
   var salida = contexto.salida;
   var d = contexto.decimales;
 
+  // Salida arriba: no hay que bajar hasta el final para corregir los datos.
   contenedor.appendChild(crear('div', { class: 'encabezado-pantalla' }, [
+    crear('button', { type: 'button', class: 'boton boton-texto', onclick: acciones.editar }, 'Editar los datos'),
     crear('h2', { id: 'titulo-resultado', tabindex: '-1' }, 'Resultado con ' + metodo.nombre)
   ]));
 
@@ -70,20 +97,17 @@ function dibujarResultado(contenedor, contexto, acciones) {
   }
 
   var r = salida.resultado;
-  var variables = contexto.sistema.variables;
-  var estado = describirEstado(contexto.metodo, r);
+  var negativo = avisoNegativosDe(contexto);
+  var estado = describirEstado(contexto.metodo, r, !!negativo);
+  var obtenerTexto = function () { return textoParaCopiar(contexto); };
 
-  // Respuesta destacada
-  contenedor.appendChild(crear('div', { class: 'hoja respuesta ' + estado.clase }, [
-    crear('p', { class: 'estado' }, estado.texto),
-    crear('h3', {}, estado.titulo),
-    crear('div', { class: 'valores' }, r.x.map(function (v, i) {
-      return crear('div', { class: 'valor' }, [crear('span', { class: 'nombre-variable' }, variables[i]), ' = ', formatearNumero(v, d)]);
-    })),
-    dibujarDatos(contexto.metodo, r, d)
-  ]));
+  var tarjeta = estado.sinSolucion
+    ? dibujarSinSolucion(contexto, estado, acciones, d)
+    : dibujarRespuesta(contexto, estado, negativo, obtenerTexto, d);
+  contenedor.appendChild(tarjeta);
 
-  var avisos = avisosCompletos(contexto);
+  // Los demás avisos, debajo (los que ya se explican dentro de la tarjeta no se repiten).
+  var avisos = salida.avisos.filter(function (a) { return CODIGOS_SIN_SOLUCION.indexOf(a.codigo) === -1; });
   if (avisos.length > 0) { contenedor.appendChild(dibujarAvisos(avisos)); }
 
   // Gráficas (se crean después de estar en la página: Chart.js necesita medir el espacio)
@@ -97,7 +121,93 @@ function dibujarResultado(contenedor, contexto, acciones) {
     dibujarProcedimiento(contexto, d)
   ]));
 
-  contenedor.appendChild(dibujarAcciones(contexto, acciones, function () { return textoParaCopiar(contexto); }));
+  contenedor.appendChild(dibujarAcciones(contexto, acciones, obtenerTexto));
+}
+
+// Tarjeta de una solución (verde, o ámbar si no es válida en el contexto).
+function dibujarRespuesta(contexto, estado, negativo, obtenerTexto, d) {
+  var r = contexto.salida.resultado;
+  var variables = contexto.sistema.variables;
+  var mensaje = crear('p', { class: 'ayuda', role: 'status' });
+  return crear('div', { class: 'hoja respuesta ' + estado.clase }, [
+    crear('p', { class: 'estado' }, estado.texto),
+    crear('h3', {}, estado.titulo),
+    crear('div', { class: 'valores' }, r.x.map(function (v, i) {
+      var esNegativo = negativo && v < -1e-9;
+      return crear('div', { class: 'valor' + (esNegativo ? ' negativo' : '') }, [
+        crear('span', { class: 'nombre-variable' }, variables[i]), ' = ', formatearNumero(v, d),
+        esNegativo ? crear('span', { class: 'marca-negativa' }, 'negativa') : null
+      ]);
+    })),
+    dibujarDatos(contexto.metodo, r, d),
+    negativo ? nodoAviso(negativo) : null,
+    crear('div', { class: 'acciones-tarjeta' }, [
+      crearBotonCopiar(obtenerTexto, mensaje),
+      crear('button', { type: 'button', class: 'boton boton-texto', onclick: irAAcciones }, 'Probar con otro método')
+    ]),
+    mensaje
+  ]);
+}
+
+// Tarjeta cuando NO hay solución: explica qué pasó y qué intentar. La última
+// aproximación queda plegada y en gris, para que no parezca una respuesta.
+function dibujarSinSolucion(contexto, estado, acciones, d) {
+  var r = contexto.salida.resultado;
+  var variables = contexto.sistema.variables;
+  var principal = contexto.salida.avisos.filter(function (a) { return CODIGOS_SIN_SOLUCION.indexOf(a.codigo) !== -1; })[0];
+
+  var lista = crear('ul', { class: 'que-intentar' }, sugerencias(contexto, acciones).map(function (s) {
+    return crear('li', {}, [crear('span', {}, s.texto),
+      crear('button', { type: 'button', class: 'boton', onclick: s.accion }, s.boton)]);
+  }));
+
+  var ultima = crear('details', { class: 'ultima-aproximacion' }, [
+    crear('summary', {}, 'Ver la última aproximación (no es la solución)'),
+    crear('p', { class: 'valores-ultima' }, variables.map(function (v, i) {
+      return v + ' ≈ ' + formatearNumero(r.x[i], d);
+    }).join('    ')),
+    dibujarDatos(contexto.metodo, r, d)
+  ]);
+
+  return crear('div', { class: 'hoja respuesta sin-solucion ' + estado.clase }, [
+    crear('p', { class: 'estado' }, estado.texto),
+    crear('h3', {}, estado.titulo),
+    principal ? crear('p', { class: 'explicacion' }, principal.mensaje) : null,
+    crear('h4', {}, 'Qué puedes intentar'),
+    lista,
+    ultima
+  ]);
+}
+
+// Salidas concretas según el método y lo que pasó (máximo 3, para decidir rápido).
+function sugerencias(contexto, acciones) {
+  var r = contexto.salida.resultado;
+  var editar = acciones.editar;
+  if (contexto.metodo === 'newton') {
+    return [{ texto: 'Newton depende mucho del punto de partida: prueba un valor inicial x₀ más cercano a la solución' +
+      (r.estado === 'tope' ? ', o aumenta el máximo de iteraciones.' : '.'), boton: 'Editar los datos', accion: editar }];
+  }
+  var lista = [{
+    texto: 'Resolver con L·U: es un método directo y no depende de que haya convergencia.',
+    boton: 'Resolver con L·U', accion: function () { acciones.resolverCon('lu'); }
+  }];
+  if (contexto.metodo === 'jacobi') {
+    lista.push({ texto: 'Probar Gauss-Seidel, que usa cada valor nuevo apenas lo calcula.',
+      boton: 'Resolver con Gauss-Seidel', accion: function () { acciones.resolverCon('gaussSeidel'); } });
+  } else {
+    lista.push({ texto: 'Probar con ω menor que 1 (subrelajación), que frena las oscilaciones.', boton: 'Cambiar ω', accion: editar });
+  }
+  var iteraciones = contexto.salida.iteraciones;
+  var errorBajaba = r.estado === 'tope' && iteraciones.length > 2 && r.error < iteraciones[1].error;
+  lista.push(errorBajaba
+    ? { texto: 'El error sí estaba bajando: aumenta el máximo de iteraciones.', boton: 'Editar los datos', accion: editar }
+    : { texto: 'Reordena las ecuaciones a mano para que en cada fila |aᵢᵢ| sea el mayor valor.', boton: 'Editar los datos', accion: editar });
+  return lista;
+}
+
+function irAAcciones() {
+  var destino = document.getElementById('acciones-resultado');
+  if (destino) { destino.scrollIntoView({ block: 'start' }); destino.focus({ preventScroll: true }); }
 }
 
 // Datos de comprobación debajo de la respuesta.
@@ -195,14 +305,14 @@ function textoParaCopiar(contexto) {
   var sistemaTexto = contexto.metodo === 'newton'
     ? s.ecuaciones.map(function (e) { return e.original; }).join('\n')
     : sistemaLinealATexto(s.A, s.b, s.variables);
-  var estado = describirEstado(contexto.metodo, r);
+  var estado = describirEstado(contexto.metodo, r, !!avisoNegativosDe(contexto));
   var partes = [
     'Convergia: ' + metodo.nombre,
     '',
     'Sistema:',
     sistemaTexto,
     '',
-    estado.texto + '. ' + estado.titulo + ':',
+    estado.texto + '. ' + estado.etiqueta + ':',
     s.variables.map(function (v, i) { return v + ' = ' + formatearNumero(r.x[i], d); }).join('   '),
     filasDeDatos(contexto.metodo, r, d).map(function (f) {
       return f[0] + ': ' + (typeof f[1] === 'number' ? formatearCientifico(f[1]) + (f[2] || '') : f[1]);
@@ -234,15 +344,8 @@ function copiarTexto(texto) {
   });
 }
 
-// ---------- Acciones finales: la app nunca "termina" ----------
-
-function dibujarAcciones(contexto, acciones, obtenerTexto) {
-  var zonaOtros = crear('div', { class: 'otros-metodos' });
-  zonaOtros.hidden = true;
-  var mensaje = crear('p', { class: 'ayuda', role: 'status' });
-  var otros = acciones.metodosCompatibles();
-
-  var botonCopiar = obtenerTexto ? crear('button', { type: 'button', class: 'boton', onclick: function () {
+function crearBotonCopiar(obtenerTexto, mensaje) {
+  return crear('button', { type: 'button', class: 'boton', onclick: function () {
     var boton = this;
     copiarTexto(obtenerTexto()).then(function () {
       boton.textContent = 'Procedimiento copiado';
@@ -251,25 +354,33 @@ function dibujarAcciones(contexto, acciones, obtenerTexto) {
       mensaje.textContent = 'El navegador no permitió copiar. Selecciona el procedimiento y cópialo con Ctrl + C.';
     });
     setTimeout(function () { boton.textContent = 'Copiar procedimiento'; }, 2500);
-  } }, 'Copiar procedimiento') : null;
+  } }, 'Copiar procedimiento');
+}
 
-  var botones = crear('div', { class: 'acciones' }, [
-    crear('button', { type: 'button', class: 'boton boton-principal', onclick: acciones.resolverOtro }, 'Resolver otro problema'),
-    crear('button', { type: 'button', class: 'boton', 'aria-expanded': 'false', onclick: function () {
-      zonaOtros.hidden = !zonaOtros.hidden;
-      this.setAttribute('aria-expanded', zonaOtros.hidden ? 'false' : 'true');
-    } }, 'Probar otro método con este problema'),
-    botonCopiar,
-    crear('button', { type: 'button', class: 'boton boton-texto', onclick: acciones.editar }, 'Editar los datos')
+// ---------- Acciones finales: la app nunca "termina" ----------
+// Lo más común después de resolver es comparar con otro método: va primero y a la vista.
+// "Resolver otro problema" borra los datos, así que es secundario (y se puede deshacer).
+
+function dibujarAcciones(contexto, acciones, obtenerTexto) {
+  var mensaje = crear('p', { class: 'ayuda', role: 'status' });
+  var otros = acciones.metodosCompatibles();
+
+  var grupoMetodos = crear('div', { class: 'grupo-metodos', role: 'group', 'aria-labelledby': 'etiqueta-otros-metodos' }, [
+    crear('p', { class: 'etiqueta-grupo', id: 'etiqueta-otros-metodos' }, 'Probar con otro método'),
+    otros.length === 0
+      ? crear('p', { class: 'ayuda' }, 'Este sistema no es lineal: Newton-Raphson es el único método de Convergia que lo resuelve.')
+      : crear('p', { class: 'ayuda' }, 'Se abre el formulario con los mismos datos.'),
+    otros.length === 0 ? null : crear('div', { class: 'otros-metodos' }, otros.map(function (clave) {
+      return crear('button', { type: 'button', class: 'boton boton-metodo', onclick: function () { acciones.cambiarMetodo(clave); } },
+        METODOS[clave].nombre);
+    }))
   ]);
 
-  if (otros.length === 0) {
-    zonaOtros.appendChild(crear('p', { class: 'ayuda' }, 'Este sistema no es lineal: Newton-Raphson es el único método de Convergia que lo resuelve.'));
-  } else {
-    otros.forEach(function (clave) {
-      zonaOtros.appendChild(crear('button', { type: 'button', class: 'boton', onclick: function () { acciones.cambiarMetodo(clave); } },
-        METODOS[clave].nombre));
-    });
-  }
-  return crear('div', {}, [botones, zonaOtros, mensaje]);
+  var botones = crear('div', { class: 'acciones' }, [
+    crear('button', { type: 'button', class: 'boton', onclick: acciones.editar }, 'Editar los datos'),
+    obtenerTexto ? crearBotonCopiar(obtenerTexto, mensaje) : null,
+    crear('button', { type: 'button', class: 'boton', onclick: acciones.resolverOtro }, 'Resolver otro problema')
+  ]);
+
+  return crear('div', { id: 'acciones-resultado', tabindex: '-1' }, [grupoMetodos, botones, mensaje]);
 }

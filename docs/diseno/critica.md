@@ -102,6 +102,8 @@ No se encontró ningún P0: todas las tareas se pueden completar.
 
 ### P1: dificultad seria (8)
 
+> **Aplicados el viernes 27 (noche):** los 8 P1. Ajustes de Diego: en el #8 el texto dice "cantidades no negativas"; en el #3 Muebles se muestra como advertencia ("matemáticamente exacta, pero no válida en este problema"); en el #4 un resultado sin solución ya no muestra valores grandes, sino qué pasó y qué intentar ("Resolver con L·U" resuelve de una vez), con la última aproximación plegada. Los P2, la identidad y las animaciones quedan para el domingo.
+
 **1. Los desplegables no muestran que se pueden abrir.**
 - *Dónde:* formulario ("Parámetros") y procedimiento ("Iteración 2…n"). Todos los dispositivos y temas.
 - *Por qué importa:* `details.parametros > summary` y `details.detalle-iteracion > summary` tienen `display: flex`, y en Chrome eso **elimina el triángulo**. "Parámetros" parece un título sin contenido y "Iteración 2" un enlace suelto. Un estudiante nuevo nunca descubrirá ε, el máximo de iteraciones ni ω, y SOR sin ω visible pierde su sentido.

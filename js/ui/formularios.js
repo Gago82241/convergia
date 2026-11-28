@@ -11,7 +11,14 @@ function parametrosPorDefecto() {
 
 // Problema vacío: 3 ecuaciones en la cuadrícula, texto vacío.
 function problemaVacio() {
-  return { texto: '', modo: 'texto', n: 3, celdasA: celdasVacias(3), celdasB: ['', '', ''], sinNegativos: false };
+  return { texto: '', modo: 'texto', n: 3, celdasA: celdasVacias(3), celdasB: ['', '', ''], sinNegativos: false, variables: null };
+}
+
+// Nombres de las incógnitas de la cuadrícula: los del texto si los hay
+// (muebles: m, s, e) y, si no, los de siempre (x, y, z o x1 … xn).
+function nombresDeLaCuadricula(problema) {
+  var propios = problema.variables;
+  return propios && propios.length === problema.n ? propios : nombresDeVariables(problema.n);
 }
 
 function celdasVacias(n) {
@@ -46,7 +53,7 @@ function leerCuadricula(problema) {
       ' casillas vacías o que no son números') + ' (marcadas en rojo). Usa coma o punto decimal, por ejemplo 2,5.',
       celdasMalas: malas };
   }
-  return { sistema: { A: A, b: b, variables: nombresDeVariables(n) } };
+  return { sistema: { A: A, b: b, variables: nombresDeLaCuadricula(problema) } };
 }
 
 // Sistema actual según el método y el modo. Devuelve { sistema } o { error }.
@@ -61,6 +68,7 @@ function textoACuadricula(problema) {
   var r = analizarSistemaLineal(problema.texto);
   if (r.error) { return false; }
   problema.n = r.sistema.A.length;
+  problema.variables = r.sistema.variables.slice();   // se conservan m, s, e (no se cambian por x, y, z)
   problema.celdasA = r.sistema.A.map(function (fila) { return fila.map(numeroParaMensaje); });
   problema.celdasB = r.sistema.b.map(numeroParaMensaje);
   return true;
@@ -192,7 +200,10 @@ function dibujarFormulario(contenedor, estado, acciones) {
         radioCriterio('relativo', 'Relativo (%)')
       ])
     ]));
-    var detalles = crear('details', { class: 'parametros' }, [crear('summary', {}, 'Parámetros'), rejilla]);
+    // El título del plegable resume los valores actuales: así se ven sin abrirlo
+    // (por ejemplo, el ω = 1.25 que trae el ejemplo de SOR).
+    partes.resumen = crear('span', { class: 'resumen-parametros' });
+    var detalles = crear('details', { class: 'parametros' }, [crear('summary', {}, ['Parámetros', partes.resumen]), rejilla]);
     if (!esNewton) {
       partes.x0 = crear('fieldset', { class: 'campo' });
       detalles.appendChild(partes.x0);
@@ -205,7 +216,7 @@ function dibujarFormulario(contenedor, estado, acciones) {
       onchange: function () { estado.problema.sinNegativos = this.checked; } });
     casilla.checked = !!estado.problema.sinNegativos;
     hoja.appendChild(crear('label', { class: 'casilla', for: 'sin-negativos' }, [casilla,
-      'Las incógnitas son cantidades reales (no pueden ser negativas)']));
+      'Las incógnitas son cantidades no negativas (piezas, horas, dinero): avisar si sale alguna negativa']));
   }
 
   partes.error = crear('div', { role: 'alert' });
@@ -217,15 +228,19 @@ function dibujarFormulario(contenedor, estado, acciones) {
   function campoTexto(clave, etiqueta, ayudaTexto) {
     var id = 'parametro-' + clave;
     var input = crear('input', { type: 'text', id: id, inputmode: 'decimal', autocomplete: 'off',
-      oninput: function () { estado.parametros[clave] = this.value; } });
+      oninput: function () { estado.parametros[clave] = this.value; actualizarResumen(); } });
     input.value = estado.parametros[clave];
     return crear('label', { class: 'campo', for: id }, [crear('span', {}, etiqueta), input,
       crear('span', { class: 'ayuda' }, ayudaTexto)]);
   }
 
+  function actualizarResumen() {
+    if (partes.resumen) { partes.resumen.textContent = resumenParametros(estado); }
+  }
+
   function radioCriterio(valor, texto) {
     var radio = crear('input', { type: 'radio', name: 'criterio', value: valor,
-      onchange: function () { estado.parametros.criterio = valor; } });
+      onchange: function () { estado.parametros.criterio = valor; actualizarResumen(); } });
     radio.checked = estado.parametros.criterio === valor;
     return crear('label', {}, [radio, texto]);
   }
@@ -258,6 +273,16 @@ function dibujarFormulario(contenedor, estado, acciones) {
   }
 
   actualizar();
+  actualizarResumen();
+}
+
+// "ε = 0.000001, máx. 100, ω = 1.25" (con lo que escribió el usuario, tal cual).
+function resumenParametros(estado) {
+  var p = estado.parametros;
+  var partes = ['ε = ' + p.tolerancia, 'máx. ' + p.maxIteraciones];
+  if (estado.metodo === 'gaussSeidel') { partes.push('ω = ' + p.omega); }
+  if (p.criterio === 'relativo') { partes.push('error relativo'); }
+  return partes.join(', ');
 }
 
 function mostrarErrorFormulario(zona, mensaje) {
@@ -309,7 +334,7 @@ function leerParametros(estado, variables, esNewton) {
 
 function dibujarCuadricula(estado, alCambiar, alCambiarTamano) {
   var problema = estado.problema;
-  var nombres = nombresDeVariables(problema.n);
+  var nombres = nombresDeLaCuadricula(problema);
   var contenedor = crear('div', { class: 'cuadricula' });
 
   var selectorN = crear('select', { id: 'tamano-sistema', onchange: function () {
