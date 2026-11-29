@@ -68,7 +68,7 @@ function pasosLU(contexto, d) {
       var q = p.filaDestino + 1, f = p.filaPivote + 1;
       var elemento = -p.lambda * p.pivote;      // el valor que había debajo del pivote
       pasos.push({
-        titulo: 'Operación f' + q + ' ← f' + q + ' + λ·f' + f,
+        titulo: 'Hacer cero el elemento (' + q + ', ' + f + ')',
         nota: 'λ se elige para que el elemento debajo del pivote se vuelva 0. En L se guarda −λ = ' +
           numeroCorto(-p.lambda, d) + ' en la fila ' + q + ', columna ' + f + '.',
         contenido: function () {
@@ -76,7 +76,7 @@ function pasosLU(contexto, d) {
             formula('\\lambda = -\\dfrac{a_{' + q + f + '}}{a_{' + f + f + '}} = -\\dfrac{' + texNumero(elemento, d) + '}{' +
               texNumero(p.pivote, d) + '} = ' + texNumero(p.lambda, d), true),
             formula('f_{' + q + '} \\leftarrow f_{' + q + '} + (' + texNumero(p.lambda, d) + ')\\, f_{' + f + '}', true),
-            formula(texMatriz(p.matriz, d), true)
+            formula(texMatriz(p.matriz, d, { fila: p.filaDestino, pivote: [p.filaPivote, p.filaPivote] }), true)
           ];
         },
         texto: function () {
@@ -186,7 +186,7 @@ function pasosIterativos(contexto, d) {
   pasos.push({
     titulo: 'Tabla de iteraciones',
     nota: 'Cada fila es una iteración. Verde: el error max |xᵢ⁽ᵏ⁾ − xᵢ⁽ᵏ⁻¹⁾| ya es ≤ ε y el método se detiene.',
-    contenido: function () { return [tablaIteraciones(salida.iteraciones, v, d)]; },
+    contenido: function () { return tablaIteraciones(salida.iteraciones, v, d, convergioLaSalida(salida)); },
     texto: function () { return txtTabla(salida.iteraciones, v, d); }
   });
 
@@ -272,7 +272,7 @@ function pasosNewton(contexto, d) {
   pasos.push({
     titulo: 'Tabla de iteraciones',
     nota: 'Cada fila es una iteración. Verde: el error max |xᵢ⁽ᵏ⁾ − xᵢ⁽ᵏ⁻¹⁾| ya es ≤ ε. Cerca de la solución, Newton duplica los decimales correctos en cada paso.',
-    contenido: function () { return [tablaIteraciones(salida.iteraciones, v, d)]; },
+    contenido: function () { return tablaIteraciones(salida.iteraciones, v, d, convergioLaSalida(salida)); },
     texto: function () { return txtTabla(salida.iteraciones, v, d); }
   });
 
@@ -340,11 +340,19 @@ function textoNewton(p, d) {
 
 // ---------- Piezas visuales comunes ----------
 
+// La decisión de cada iteración, como etiqueta visible (es el desenlace del paso).
 function lineaError(p) {
-  return crear('p', { class: 'ayuda' }, ['Error: ', nodoCientifico(p.error), p.cumple ? ' ≤ ε, se detiene.' : ' > ε, se sigue iterando.']);
+  return crear('p', { class: 'etiqueta-decision ' + (p.cumple ? 'etiqueta-cumple' : 'etiqueta-sigue') },
+    ['Error: ', nodoCientifico(p.error), p.cumple ? ' ≤ ε: se detiene' : ' > ε: se sigue iterando']);
 }
 
-function tablaIteraciones(iteraciones, variables, d) {
+function convergioLaSalida(salida) {
+  return !!salida.resultado && salida.resultado.estado === 'convergio';
+}
+
+// convergio: si el método llegó a la solución, "todavía no cumple" se muestra en
+// gris (no es un error); si no convergió, en rojo.
+function tablaIteraciones(iteraciones, variables, d, convergio) {
   var encabezado = crear('tr', {}, [crear('th', { scope: 'col' }, 'k')]
     .concat(variables.map(function (v) { return crear('th', { scope: 'col' }, v); }))
     .concat([crear('th', { scope: 'col' }, 'Error')]));
@@ -354,7 +362,11 @@ function tablaIteraciones(iteraciones, variables, d) {
       .concat(it.x.map(function (valor) { return crear('td', {}, formatearNumero(valor, d)); }))
       .concat([crear('td', { class: 'celda-error' }, it.error === null ? '—' : nodoCientifico(it.error))]));
   });
-  return crear('div', { class: 'tabla-iteraciones' }, crear('table', {}, [crear('thead', {}, encabezado), crear('tbody', {}, filas)]));
+  var leyenda = crear('p', { class: 'leyenda-tabla' }, convergio
+    ? [crear('span', { class: 'muestra', 'aria-hidden': 'true' }), 'Verde: el error ya es ≤ ε y el método se detiene.']
+    : [crear('span', { class: 'muestra muestra-falla', 'aria-hidden': 'true' }), 'Rojo: el error nunca llegó a ser ≤ ε.']);
+  return [leyenda, crear('div', { class: 'tabla-iteraciones' + (convergio ? '' : ' sin-convergencia') },
+    crear('table', {}, [crear('thead', {}, encabezado), crear('tbody', {}, filas)]))];
 }
 
 // Un paso: contenido a la izquierda y nota al margen a la derecha.

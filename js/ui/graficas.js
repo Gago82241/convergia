@@ -2,7 +2,7 @@
 //
 //   1. Error por iteración en escala logarítmica, con la línea de la tolerancia ε.
 //   2. En sistemas de 2 incógnitas: las dos curvas (o rectas) del sistema, el camino
-//      de las iteraciones y el punto hallado.
+//      de las iteraciones y el punto hallado, con la MISMA escala en x y en y.
 
 var graficasActivas = [];   // instancias de Chart.js, para destruirlas al redibujar
 
@@ -18,8 +18,13 @@ function coloresDelTema() {
   return {
     texto: v('--texto-suave'), rejilla: v('--cuadricula'), borde: v('--borde'),
     tinta: v('--tinta'), converge: v('--converge'), falla: v('--falla'),
-    grafito: v('--grafito'), aviso: v('--aviso')
+    grafito: v('--grafito')
   };
+}
+
+// Los números de los ejes van en la letra de las fórmulas (el cero de Atkinson va barrado).
+function letraNumeros() {
+  return getComputedStyle(document.documentElement).getPropertyValue('--letra-titulo').trim();
 }
 
 function configurarChart(colores) {
@@ -29,23 +34,48 @@ function configurarChart(colores) {
   Chart.defaults.font.size = 13;
 }
 
+// Notación científica con superíndices Unicode, para textos dentro del lienzo:
+// 1e-6 → "1 × 10⁻⁶" (igual que en el resto de la app).
+var SUPERINDICES = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+function exponenteUnicode(exponente) {
+  return String(exponente).split('').map(function (c) { return SUPERINDICES[c]; }).join('');
+}
+function cientificoUnicode(valor) {
+  var partes = /^(.*) × 10\^(-?\d+)$/.exec(formatearCientifico(valor));
+  return partes ? partes[1] + ' × 10' + exponenteUnicode(partes[2]) : formatearCientifico(valor);
+}
+
+// Ecuación como se escribe a mano: "x^2 + x*y - 10 = 0" → "x² + x·y − 10 = 0",
+// "e^x" → "eˣ". Solo exponentes de un carácter; los demás quedan como están.
+var EXPONENTES_LETRA = { x: 'ˣ', y: 'ʸ', z: 'ᶻ', n: 'ⁿ' };
+function ecuacionBonita(texto) {
+  return texto
+    .replace(/\^([0-9xyzn])(?![0-9a-zA-Z(])/g, function (_, c) { return SUPERINDICES[c] || EXPONENTES_LETRA[c]; })
+    .replace(/\s*\*\s*/g, '·').replace(/-/g, '−');
+}
+
 // ---------- 1. Error por iteración ----------
 
 // En el eje logarítmico solo se rotulan las potencias de 10: 10⁻⁶, 10⁻³, 10⁰…
-var SUPERINDICES = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
 function etiquetaPotenciaDeDiez(valor) {
   var exponente = Math.log10(valor);
   if (Math.abs(exponente - Math.round(exponente)) > 1e-9) { return ''; }
-  return '10' + String(Math.round(exponente)).split('').map(function (c) { return SUPERINDICES[c]; }).join('');
+  return '10' + exponenteUnicode(Math.round(exponente));
 }
 
-function dibujarGraficaError(canvas, iteraciones, tolerancia, criterio) {
+// convergio: si el método llegó a la solución, los puntos intermedios van en azul
+// (avanza bien, no es un error) y solo el último en verde. Si no convergió, en rojo.
+function dibujarGraficaError(canvas, iteraciones, tolerancia, criterio, convergio) {
   var colores = coloresDelTema();
   configurarChart(colores);
   var datos = iteraciones.slice(1);   // la iteración 0 no tiene error
   // En escala logarítmica no existe log(0): un error exactamente 0 no se dibuja.
   var errores = datos.map(function (it) { return it.error > 0 && isFinite(it.error) ? it.error : null; });
   var unidad = criterio === 'relativo' ? ' (%)' : '';
+  var colorPunto = datos.map(function (it) {
+    if (it.cumple) { return colores.converge; }
+    return convergio ? colores.tinta : colores.falla;
+  });
 
   var grafica = new Chart(canvas, {
     type: 'line',
@@ -56,14 +86,14 @@ function dibujarGraficaError(canvas, iteraciones, tolerancia, criterio) {
           label: 'Error en cada iteración' + unidad,
           data: errores,
           borderColor: colores.tinta,
-          pointBackgroundColor: datos.map(function (it) { return it.cumple ? colores.converge : colores.falla; }),
-          pointBorderColor: datos.map(function (it) { return it.cumple ? colores.converge : colores.falla; }),
+          pointBackgroundColor: colorPunto,
+          pointBorderColor: colorPunto,
           pointRadius: 4,
           borderWidth: 2,
           tension: 0
         },
         {
-          label: 'Tolerancia ε = ' + formatearCientifico(tolerancia).replace(' × 10^', 'e'),
+          label: 'Tolerancia ε = ' + cientificoUnicode(tolerancia),
           data: datos.map(function () { return tolerancia; }),
           borderColor: colores.converge,
           borderDash: [6, 4],
@@ -76,12 +106,13 @@ function dibujarGraficaError(canvas, iteraciones, tolerancia, criterio) {
       animation: false,
       maintainAspectRatio: false,
       scales: {
-        x: { title: { display: true, text: 'Iteración k' }, grid: { color: colores.rejilla } },
+        x: { title: { display: true, text: 'Iteración k' }, grid: { color: colores.rejilla },
+             ticks: { font: { family: letraNumeros() } } },
         y: { type: 'logarithmic', title: { display: true, text: 'Error' + unidad + ' (escala logarítmica)' },
              grid: { color: colores.rejilla },
-             ticks: { callback: etiquetaPotenciaDeDiez } }
+             ticks: { callback: etiquetaPotenciaDeDiez, font: { family: letraNumeros() } } }
       },
-      plugins: { legend: { labels: { boxWidth: 18 } } }
+      plugins: { legend: { labels: { usePointStyle: true, pointStyle: 'line', boxWidth: 24 } } }
     }
   });
   graficasActivas.push(grafica);
@@ -130,8 +161,8 @@ function segmentosCurvaImplicita(f, rango, n) {
   return segmentos;
 }
 
-// Rango cuadrado que contiene los puntos (con margen), para que una
-// circunferencia se vea redonda. Ignora puntos absurdos de una divergencia.
+// Rango cuadrado que contiene los puntos (con margen). Ignora puntos absurdos
+// de una divergencia.
 function rangoParaPuntos(puntos) {
   var validos = puntos.filter(function (p) {
     return isFinite(p[0]) && isFinite(p[1]) && Math.abs(p[0]) < 1e3 && Math.abs(p[1]) < 1e3;
@@ -141,11 +172,22 @@ function rangoParaPuntos(puntos) {
   var cx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2;
   var cy = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
   var lado = Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys));
-  var mitad = Math.max(lado * 0.75, 2);
+  var mitad = Math.max(lado * 0.65, 2);
   // Bordes redondeados a medios (−1.5 en vez de −1.37) para que los ejes se lean fácil.
   function abajo(v) { return Math.floor(v * 2) / 2; }
   function arriba(v) { return Math.ceil(v * 2) / 2; }
   return { xmin: abajo(cx - mitad), xmax: arriba(cx + mitad), ymin: abajo(cy - mitad), ymax: arriba(cy + mitad) };
+}
+
+// Escala 1:1: el área de dibujo casi nunca es cuadrada (la leyenda y los ejes
+// ocupan espacio), así que se agranda el eje que lo necesite para que 1 unidad
+// mida lo mismo en x y en y. Así una circunferencia se ve redonda, no como elipse.
+function rangoUnoAUno(base, ancho, alto) {
+  var spanX = base.xmax - base.xmin, spanY = base.ymax - base.ymin;
+  var porPixel = Math.max(spanX / ancho, spanY / alto);   // unidades por píxel en común
+  var nuevoX = porPixel * ancho, nuevoY = porPixel * alto;
+  var cx = (base.xmin + base.xmax) / 2, cy = (base.ymin + base.ymax) / 2;
+  return { xmin: cx - nuevoX / 2, xmax: cx + nuevoX / 2, ymin: cy - nuevoY / 2, ymax: cy + nuevoY / 2 };
 }
 
 // Segmentos → datos de Chart.js: cada segmento son 2 puntos y un punto NaN
@@ -158,19 +200,21 @@ function segmentosADatos(segmentos) {
   return datos;
 }
 
-// funciones: [f1(x,y), f2(x,y)] ; camino: [[x,y], …] ; final: [x,y]
+// datos: { funciones: [f1(x,y), f2(x,y)], etiquetas, camino: [[x,y]…], final: [x,y], variables, convergio }
 function dibujarGraficaCurvas(canvas, datos) {
   var colores = coloresDelTema();
   configurarChart(colores);
-  var rango = rangoParaPuntos(datos.camino.concat([datos.final]));
-  var coloresCurvas = [colores.grafito, colores.aviso];
+  var base = rangoParaPuntos(datos.camino.concat([datos.final]));
+  // Ecuación 1: línea continua oscura. Ecuación 2: gris punteada (sin usar el
+  // ámbar, que en la app significa "advertencia").
+  var estilos = [{ color: colores.grafito, guiones: [] }, { color: colores.texto, guiones: [7, 4] }];
 
   var conjuntos = datos.funciones.map(function (f, i) {
     return {
-      label: datos.etiquetas[i],
-      data: segmentosADatos(segmentosCurvaImplicita(f, rango, 140)),
+      label: ecuacionBonita(datos.etiquetas[i]),
+      data: [],                                 // se calcula al conocer el tamaño del área
       showLine: true, spanGaps: false, pointRadius: 0, borderWidth: 2,
-      borderColor: coloresCurvas[i], backgroundColor: coloresCurvas[i]
+      borderColor: estilos[i].color, backgroundColor: estilos[i].color, borderDash: estilos[i].guiones
     };
   });
   if (datos.camino.length > 1) {
@@ -189,20 +233,46 @@ function dibujarGraficaCurvas(canvas, datos) {
     borderColor: datos.convergio ? colores.converge : colores.falla
   });
 
+  // Plugin: cuando Chart.js ya sabe el tamaño del área de dibujo, ajusta la escala
+  // a 1:1 y calcula las curvas en ese rango. Se repite solo si cambia el tamaño.
+  var escalaUnoAUno = {
+    id: 'escalaUnoAUno',
+    afterLayout: function (grafica) {
+      var area = grafica.chartArea;
+      var clave = Math.round(area.width) + 'x' + Math.round(area.height);
+      if (grafica.$tamanoAjustado === clave || area.width <= 0 || area.height <= 0) { return; }
+      grafica.$tamanoAjustado = clave;
+      var rango = rangoUnoAUno(base, area.width, area.height);
+      grafica.options.scales.x.min = rango.xmin; grafica.options.scales.x.max = rango.xmax;
+      grafica.options.scales.y.min = rango.ymin; grafica.options.scales.y.max = rango.ymax;
+      datos.funciones.forEach(function (f, i) {
+        grafica.data.datasets[i].data = segmentosADatos(segmentosCurvaImplicita(f, rango, 140));
+      });
+      grafica.update('none');
+    }
+  };
+
+  // Marcas de los ejes: mismo formato que el resto (signo −) y sin rótulos en los
+  // bordes, que tras el ajuste 1:1 quedan en valores raros como −1.37.
+  var marcas = { font: { family: letraNumeros() }, includeBounds: false,
+    callback: function (valor) { return numeroCorto(valor, 2); } };
   var grafica = new Chart(canvas, {
     type: 'scatter',
     data: { datasets: conjuntos },
+    plugins: [escalaUnoAUno],
     options: {
       animation: false,
       aspectRatio: 1,
       scales: {
-        x: { min: rango.xmin, max: rango.xmax, title: { display: true, text: datos.variables[0] }, grid: { color: colores.rejilla } },
-        y: { min: rango.ymin, max: rango.ymax, title: { display: true, text: datos.variables[1] }, grid: { color: colores.rejilla } }
+        x: { min: base.xmin, max: base.xmax, title: { display: true, text: datos.variables[0] },
+             grid: { color: colores.rejilla }, ticks: marcas },
+        y: { min: base.ymin, max: base.ymax, title: { display: true, text: datos.variables[1] },
+             grid: { color: colores.rejilla }, ticks: marcas }
       },
       plugins: {
-        legend: { labels: { boxWidth: 18, filter: function (item) { return item.text; } } },
+        legend: { labels: { usePointStyle: true, boxWidth: 24, filter: function (item) { return item.text; } } },
         tooltip: { callbacks: { label: function (c) {
-          return '(' + formatearNumero(c.parsed.x, 4) + ', ' + formatearNumero(c.parsed.y, 4) + ')';
+          return '(' + numeroCorto(c.parsed.x, 4) + ', ' + numeroCorto(c.parsed.y, 4) + ')';
         } } }
       }
     }

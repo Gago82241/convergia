@@ -13,7 +13,7 @@ function describirEstado(metodo, resultado, hayNegativos) {
   var n = resultado.iteracionesRealizadas;
   var iteraciones = n + (n === 1 ? ' iteración' : ' iteraciones');
   if (metodo === 'lu' || resultado.estado === 'convergio') {
-    var base = metodo === 'lu' ? 'Solución exacta (método directo)' : 'Convergió en ' + iteraciones;
+    var base = metodo === 'lu' ? 'Solución por método directo (sin iteraciones)' : 'Convergió en ' + iteraciones;
     if (hayNegativos) {
       // La solución es correcta matemáticamente, pero no sirve en el problema real.
       return { clase: 'estado-advertencia', texto: metodo === 'lu'
@@ -54,7 +54,7 @@ function dibujarAvisos(avisos) {
 // Problemas de contexto: una cantidad negativa no tiene sentido físico.
 function avisoNegativos(variables, x, decimales) {
   var negativas = [];
-  x.forEach(function (v, i) { if (v < -1e-9) { negativas.push(variables[i] + ' = ' + formatearNumero(v, decimales)); } });
+  x.forEach(function (v, i) { if (v < -1e-9) { negativas.push(variables[i] + ' = ' + numeroCorto(v, decimales)); } });
   if (negativas.length === 0) { return null; }
   return { tipo: 'advertencia', codigo: 'negativos', mensaje: 'La solución tiene cantidades negativas (' + negativas.join(', ') + '). ' +
     'Matemáticamente es exacta, pero no es válida en este problema: las incógnitas son cantidades no negativas.' };
@@ -135,7 +135,7 @@ function dibujarRespuesta(contexto, estado, negativo, obtenerTexto, d) {
     crear('div', { class: 'valores' }, r.x.map(function (v, i) {
       var esNegativo = negativo && v < -1e-9;
       return crear('div', { class: 'valor' + (esNegativo ? ' negativo' : '') }, [
-        crear('span', { class: 'nombre-variable' }, variables[i]), ' = ', formatearNumero(v, d),
+        crear('span', { class: 'nombre-variable' }, variables[i]), ' = ', crear('span', { class: 'numero' }, numeroCorto(v, d)),
         esNegativo ? crear('span', { class: 'marca-negativa' }, 'negativa') : null
       ]);
     })),
@@ -164,7 +164,7 @@ function dibujarSinSolucion(contexto, estado, acciones, d) {
   var ultima = crear('details', { class: 'ultima-aproximacion' }, [
     crear('summary', {}, 'Ver la última aproximación (no es la solución)'),
     crear('p', { class: 'valores-ultima' }, variables.map(function (v, i) {
-      return v + ' ≈ ' + formatearNumero(r.x[i], d);
+      return v + ' ≈ ' + numeroCorto(r.x[i], d);
     }).join('    ')),
     dibujarDatos(contexto.metodo, r, d)
   ]);
@@ -215,7 +215,7 @@ function filasDeDatos(metodo, r, d) {
   var porcentaje = r.criterio === 'relativo' ? ' %' : '';
   var filas = [];
   if (metodo === 'lu') {
-    filas.push(['Determinante |A| = |L|·|U|', formatearNumero(r.determinante, d)]);
+    filas.push(['Determinante |A| = |L|·|U|', numeroCorto(r.determinante, d)]);
     filas.push(['Comprobación A·x = b, mayor diferencia', r.residuo]);
   } else {
     if (r.error !== null) { filas.push(['Error de la última iteración', r.error, porcentaje]); }
@@ -253,9 +253,9 @@ function dibujarGraficas(zona, contexto) {
     var lienzoError = crear('canvas', { role: 'img', 'aria-label': 'Error en cada iteración, en escala logarítmica' });
     rejilla.appendChild(crear('figure', { class: 'grafica' }, [
       crear('div', { class: 'lienzo lienzo-error' }, lienzoError),
-      crear('figcaption', {}, 'Error en cada iteración (escala logarítmica). Cuando la línea azul baja de la línea verde (ε), el método se detiene.')
+      crear('figcaption', {}, 'Error en cada iteración (escala logarítmica). Cuando la línea azul baja de la línea verde punteada (ε), el método se detiene.')
     ]));
-    dibujarGraficaError(lienzoError, contexto.salida.iteraciones, r.tolerancia, r.criterio);
+    dibujarGraficaError(lienzoError, contexto.salida.iteraciones, r.tolerancia, r.criterio, r.estado === 'convergio');
   }
 
   if (dosIncognitas) {
@@ -313,7 +313,7 @@ function textoParaCopiar(contexto) {
     sistemaTexto,
     '',
     estado.texto + '. ' + estado.etiqueta + ':',
-    s.variables.map(function (v, i) { return v + ' = ' + formatearNumero(r.x[i], d); }).join('   '),
+    s.variables.map(function (v, i) { return v + ' = ' + numeroCorto(r.x[i], d); }).join('   '),
     filasDeDatos(contexto.metodo, r, d).map(function (f) {
       return f[0] + ': ' + (typeof f[1] === 'number' ? formatearCientifico(f[1]) + (f[2] || '') : f[1]);
     }).join('\n')

@@ -152,3 +152,13 @@ Por eso las tres siempre dicen lo mismo.
 **Curvas del sistema 2×2 (marching squares):** una ecuación como `x² + y² = 4` no se puede despejar como una sola función y = f(x). Por eso se evalúa F(x, y) en una cuadrícula de 140 × 140 celdas. Si en dos esquinas vecinas F tiene signos distintos, la curva F = 0 pasa entre ellas, y el punto exacto se estima con interpolación lineal. Uniendo esos trocitos se dibuja la curva. Se saltan las celdas con valores enormes (asíntotas) para no dibujar líneas falsas. En Gauss-Seidel, el camino de las iteraciones es la misma escalera de la portada.
 
 **Copiar:** usa `navigator.clipboard`. Si el navegador no lo permite, usa el método antiguo: un cuadro de texto oculto con `document.execCommand('copy')`.
+
+---
+
+## Detalles de presentación (pulido del viernes)
+
+- **Formato de números:** la respuesta y los pasos usan `numeroCorto` (redondea a los decimales elegidos y quita ceros sobrantes: `12` y no `12.0000`); la tabla usa decimales fijos para que las columnas queden alineadas. Los negativos llevan el signo menos tipográfico "−", el mismo de las fórmulas.
+- **Cifras en Computer Modern:** el cero de Atkinson va barrado y parece "∅"; los números se muestran en CMU Serif, cuyas cifras miden todas lo mismo (columnas alineadas).
+- **Escala 1:1 en las curvas:** el área de la gráfica casi nunca es cuadrada, así que `rangoUnoAUno` agranda el eje que lo necesite para que una unidad mida igual en x y en y; si no, la circunferencia x² + y² = 4 se vería como elipse.
+- **Colores de la convergencia:** mientras el método avanza bien, las iteraciones que aún no cumplen ε van en azul o gris (no es un error); verde cuando cumple; rojo solo si el método no converge.
+- **L·U:** en cada operación, la fila que cambió se pinta en azul y el pivote va enmarcado, para ver de un vistazo qué hizo la operación.

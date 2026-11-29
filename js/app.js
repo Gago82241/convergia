@@ -66,6 +66,8 @@ var accionesInicio = {
 
 var accionesFormulario = {
   volverAlInicio: function () { irA('inicio'); },
+  // Desde la vista previa ("no es lineal"): abre el mismo sistema en otro método.
+  usarMetodo: function (metodo) { prepararDatosPara(metodo); abrirMetodo(metodo); },
   mostrarResultado: function (salida, sistema) {
     estado.ultimo = { metodo: estado.metodo, sistema: sistema, salida: salida };
     irA('resultado');

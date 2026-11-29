@@ -42,7 +42,9 @@ function formula(tex, enBloque) {
   var contenedor = crear(enBloque ? 'div' : 'span', { class: enBloque ? 'formula formula-bloque' : 'formula' });
   if (typeof katex !== 'undefined') {
     try {
-      katex.render(tex, contenedor, { displayMode: !!enBloque, throwOnError: false, strict: false });
+      // trust: solo se permite \htmlClass (para pintar con CSS la fila operada de L·U).
+      katex.render(tex, contenedor, { displayMode: !!enBloque, throwOnError: false, strict: false,
+        trust: function (contexto) { return contexto.command === '\\htmlClass'; } });
       return contenedor;
     } catch (e) { /* cae al texto plano */ }
   }
@@ -59,27 +61,29 @@ function nodoCientifico(valor) {
 
 // ---------- Números en LaTeX ----------
 
-// Redondea a los decimales elegidos y quita los ceros sobrantes: 9.0000 → 9.
-function numeroCorto(valor, decimales) {
-  var texto = formatearNumero(valor, decimales);
-  if (/^-?\d+\.\d+$/.test(texto)) { texto = texto.replace(/\.?0+$/, ''); }
-  return texto === '-0' ? '0' : texto;
-}
-
 // Número para las fórmulas del procedimiento: redondeado a los decimales
 // elegidos pero sin ceros sobrantes (9 y no 9.0000; 0.3333 sigue igual).
 // decimales = null → el número tal cual (para la vista previa).
+// KaTeX recibe el guion normal "-" y él mismo lo dibuja como signo menos.
 function texNumero(valor, decimales) {
-  var texto = decimales === null ? numeroParaMensaje(valor) : numeroCorto(valor, decimales);
+  var texto = (decimales === null ? numeroParaMensaje(valor) : numeroCorto(valor, decimales)).replace(/−/g, '-');
   var cientifico = /^(.*) × 10\^(-?\d+)$/.exec(texto);       // "1.23 × 10^9"
   if (cientifico) { return cientifico[1] + ' \\times 10^{' + cientifico[2] + '}'; }
-  return texto.replace('−∞', '-\\infty').replace('∞', '\\infty');
+  return texto.replace('∞', '\\infty');
 }
 
 // Matriz como LaTeX: [[1,2],[3,4]] → \begin{bmatrix}1&2\\3&4\end{bmatrix}
-function texMatriz(M, decimales) {
-  return '\\begin{bmatrix}' + M.map(function (fila) {
-    return fila.map(function (v) { return texNumero(v, decimales); }).join(' & ');
+// resaltar (opcional): { fila: q, pivote: [i, j] } → la fila q va en tinta azul
+// (clase CSS .fila-operada) y el pivote enmarcado, para ver qué cambió en L·U.
+function texMatriz(M, decimales, resaltar) {
+  var r = resaltar || {};
+  return '\\begin{bmatrix}' + M.map(function (fila, i) {
+    return fila.map(function (v, j) {
+      var celda = texNumero(v, decimales);
+      if (r.pivote && r.pivote[0] === i && r.pivote[1] === j) { celda = '\\boxed{' + celda + '}'; }
+      if (r.fila === i) { celda = '\\htmlClass{fila-operada}{' + celda + '}'; }
+      return celda;
+    }).join(' & ');
   }).join(' \\\\ ') + '\\end{bmatrix}';
 }
 

@@ -131,7 +131,7 @@ function dibujarInicio(contenedor, acciones) {
       crear('h1', { id: 'titulo-inicio' }, 'Convergia'),
       crear('p', {}, 'Resuelve sistemas de ecuaciones con métodos numéricos y mira cada paso del procedimiento, con los números sustituidos.'),
       crear('div', { class: 'acciones' }, [
-        crear('button', { type: 'button', class: 'boton boton-principal', onclick: acciones.verEjemplo }, 'Ver ejemplo de clase')
+        crear('button', { type: 'button', class: 'boton boton-principal', onclick: acciones.verEjemplo }, 'Cargar un ejemplo de clase')
       ])
     ]),
     dibujarConvergencia()

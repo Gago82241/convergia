@@ -81,6 +81,15 @@ function cuadriculaATexto(problema) {
   return true;
 }
 
+// ¿El usuario ya escribió algo (texto o casillas)?
+function tieneDatosPropios(problema) {
+  if (problema.modo === 'cuadricula') {
+    return problema.celdasA.some(function (fila) { return fila.some(function (c) { return String(c).trim() !== ''; }); }) ||
+      problema.celdasB.some(function (c) { return String(c).trim() !== ''; });
+  }
+  return String(problema.texto || '').trim() !== '';
+}
+
 // ---------- Ejemplos ----------
 
 function cargarEjemplo(estado, id) {
@@ -89,6 +98,7 @@ function cargarEjemplo(estado, id) {
   estado.problema = problemaVacio();
   estado.problema.texto = ejemplo.texto;
   estado.problema.sinNegativos = !!ejemplo.sinNegativos;
+  estado.problema.ejemplo = id;   // el selector lo muestra como elegido
   estado.parametros = parametrosPorDefecto();
   var extra = ejemplo.parametros || {};
   Object.keys(extra).forEach(function (clave) {
@@ -114,21 +124,33 @@ function dibujarFormulario(contenedor, estado, acciones) {
     formula(metodo.tex, true)
   ]));
 
-  // Selector de ejemplos de clase
+  var hoja = crear('div', { class: 'hoja' });
+  contenedor.appendChild(hoja);
+
+  // Selector de ejemplos de clase: recuerda cuál se cargó y, si iba a borrar
+  // ecuaciones escritas por el usuario, ofrece deshacer.
   var selectorEjemplo = crear('select', {
     id: 'selector-ejemplo',
     onchange: function () {
       if (!this.value) { return; }
+      var teniaDatosPropios = tieneDatosPropios(estado.problema) && !estado.problema.ejemplo;
+      var copia = { problema: estado.problema, parametros: estado.parametros };
       cargarEjemplo(estado, this.value);
       dibujarFormulario(contenedor, estado, acciones);
+      if (teniaDatosPropios && typeof mostrarAvisoDeshacer === 'function') {
+        mostrarAvisoDeshacer('Se reemplazaron tus ecuaciones por el ejemplo.', function () {
+          estado.problema = copia.problema;
+          estado.parametros = copia.parametros;
+          dibujarFormulario(contenedor, estado, acciones);
+        });
+      }
     }
   }, [crear('option', { value: '' }, 'Elige un ejemplo…')].concat(
-    ejemplosDelMetodo(estado.metodo).map(function (e) { return crear('option', { value: e.id }, e.titulo); })
+    ejemplosDelMetodo(estado.metodo).map(function (e) {
+      return crear('option', { value: e.id, selected: e.id === estado.problema.ejemplo }, e.titulo);
+    })
   ));
-  contenedor.appendChild(crear('label', { class: 'campo' }, [crear('span', {}, 'Cargar un ejemplo de clase'), selectorEjemplo]));
-
-  var hoja = crear('div', { class: 'hoja' });
-  contenedor.appendChild(hoja);
+  hoja.appendChild(crear('label', { class: 'campo' }, [crear('span', {}, '¿Sin datos? Carga un ejemplo de clase'), selectorEjemplo]));
 
   // Selector "Escribir ecuaciones / Llenar cuadrícula" (solo lineales)
   if (!esNewton) {
@@ -156,7 +178,7 @@ function dibujarFormulario(contenedor, estado, acciones) {
   hoja.appendChild(editor);
   var zonaEntrada = crear('div');
   editor.appendChild(zonaEntrada);
-  partes.vistaPrevia = crear('div', { class: 'vista-previa', 'aria-live': 'polite' });
+  partes.vistaPrevia = crear('div', { class: 'vista-previa', id: 'vista-previa' });
   editor.appendChild(partes.vistaPrevia);
 
   if (esNewton || estado.problema.modo === 'texto') {
@@ -165,16 +187,17 @@ function dibujarFormulario(contenedor, estado, acciones) {
       : 'Una ecuación por línea, por ejemplo 2x - 3y + z = 3. Acepta coma o punto decimal.';
     var area = crear('textarea', {
       id: 'ecuaciones', rows: '5', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off',
-      'aria-describedby': 'ayuda-ecuaciones',
+      'aria-describedby': 'ayuda-ecuaciones vista-previa',
       placeholder: esNewton ? 'x^2 + xy - 10 = 0\ny + 3xy^2 - 57 = 0' : '2x - 3y + z = 3\n-4x + 9y + 2z = 4\n6x - 12y - 2z = -2',
-      oninput: function () { estado.problema.texto = this.value; actualizar(); }
+      oninput: function () { estado.problema.texto = this.value; estado.problema.ejemplo = null; actualizar(); }
     });
     area.value = estado.problema.texto;
+    partes.area = area;
     zonaEntrada.appendChild(crear('label', { class: 'campo', for: 'ecuaciones' }, [crear('span', {}, 'Ecuaciones')]));
     zonaEntrada.appendChild(area);
     zonaEntrada.appendChild(crear('p', { id: 'ayuda-ecuaciones', class: 'ayuda' }, ayuda));
   } else {
-    zonaEntrada.appendChild(dibujarCuadricula(estado, function () { actualizar(); }, function () {
+    zonaEntrada.appendChild(dibujarCuadricula(estado, function () { estado.problema.ejemplo = null; actualizar(); }, function () {
       dibujarFormulario(contenedor, estado, acciones);
     }));
   }
@@ -219,6 +242,20 @@ function dibujarFormulario(contenedor, estado, acciones) {
       'Las incógnitas son cantidades no negativas (piezas, horas, dinero): avisar si sale alguna negativa']));
   }
 
+  // Lectores de pantalla: un resumen corto cuando el usuario deja de escribir,
+  // en vez de leer la matriz completa en cada tecla.
+  partes.anuncio = crear('p', { class: 'visualmente-oculto', 'aria-live': 'polite' });
+  hoja.appendChild(partes.anuncio);
+  var temporizadorAnuncio = null;
+  function anunciar(lectura, vacio) {
+    clearTimeout(temporizadorAnuncio);
+    temporizadorAnuncio = setTimeout(function () {
+      if (vacio) { partes.anuncio.textContent = ''; return; }
+      partes.anuncio.textContent = lectura.error ? 'Todavía no puedo leer el sistema: ' + lectura.error
+        : 'Sistema leído: ' + lectura.sistema.variables.length + ' ecuaciones, incógnitas ' + lectura.sistema.variables.join(', ') + '.';
+    }, 700);
+  }
+
   partes.error = crear('div', { role: 'alert' });
   hoja.appendChild(partes.error);
   hoja.appendChild(crear('div', { class: 'acciones' }, [
@@ -248,7 +285,10 @@ function dibujarFormulario(contenedor, estado, acciones) {
   // Se llama en cada tecla: actualiza la vista previa y los campos de x₀.
   function actualizar() {
     var lectura = obtenerSistema(estado);
-    dibujarVistaPrevia(partes.vistaPrevia, lectura, esNewton);
+    var vacio = !tieneDatosPropios(estado.problema);
+    dibujarVistaPrevia(partes.vistaPrevia, lectura, esNewton, vacio, function () { acciones.usarMetodo('newton'); });
+    if (partes.area) { partes.area.setAttribute('aria-invalid', lectura.error && !vacio ? 'true' : 'false'); }
+    anunciar(lectura, vacio);
     if (partes.x0) {
       var variables = lectura.sistema ? lectura.sistema.variables : null;
       dibujarCamposX0(partes.x0, estado, variables, esNewton);
@@ -383,11 +423,22 @@ function marcarCeldasMalas(contenedor, malas) {
 }
 
 // "Así lo entendí": muestra cómo se interpretó lo que escribió el usuario.
-function dibujarVistaPrevia(zona, lectura, esNewton) {
+// vacio: el usuario todavía no escribió nada (no se muestra como error).
+// alUsarNewton: salida cuando el sistema no es lineal.
+function dibujarVistaPrevia(zona, lectura, esNewton, vacio, alUsarNewton) {
   vaciar(zona);
   zona.appendChild(crear('h3', {}, 'Así lo entendí'));
+  if (lectura.error && vacio) {
+    zona.appendChild(crear('p', { class: 'texto-suave' }, 'Escribe las ecuaciones y aquí verás cómo las leí.'));
+    return;
+  }
   if (lectura.error) {
-    zona.appendChild(crear('p', { class: 'texto-suave' }, lectura.error));
+    var aviso = crear('div', { class: 'aviso aviso-advertencia' }, [
+      crear('strong', {}, 'Todavía no puedo leer el sistema'), crear('p', {}, lectura.error)]);
+    if (!esNewton && /no es lineal/.test(lectura.error)) {
+      aviso.appendChild(crear('button', { type: 'button', class: 'boton boton-aviso', onclick: alUsarNewton }, 'Usar Newton-Raphson'));
+    }
+    zona.appendChild(aviso);
     return;
   }
   var s = lectura.sistema;

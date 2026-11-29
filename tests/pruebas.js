@@ -598,6 +598,9 @@ prueba('Números', 'formatearNumero respeta los decimales y no muestra "-0"', fu
   comprobar(formatearNumero(2, 4) === '2.0000', formatearNumero(2, 4));
   comprobar(formatearNumero(-0.00001, 4) === '0.0000', formatearNumero(-0.00001, 4));
   comprobar(formatearNumero(NaN) === '—', 'NaN');
+  comprobar(formatearNumero(-15, 4) === '−15.0000', 'signo menos tipográfico: ' + formatearNumero(-15, 4));
+  comprobar(numeroCorto(-15, 4) === '−15' && numeroCorto(0.30000001, 4) === '0.3' && numeroCorto(-0.00001, 4) === '0', 'numeroCorto');
+  comprobar(formatearCientifico(1e-6) === '1 × 10^-6', formatearCientifico(1e-6));
   comprobar(formatearCientifico(1.234e-7) === '1.23 × 10^-7', formatearCientifico(1.234e-7));
 });
 
@@ -630,7 +633,7 @@ prueba('Copiar', 'El texto de L·U (robótica) trae las operaciones y las sustit
   var A = [[1, 1, 1], [9, 14, 38], [15, 200, 50]], b = [25, 410, 2030];
   var contexto = { metodo: 'lu', sistema: { A: A, b: b, variables: ['x', 'y', 'z'] }, salida: resolverLU(A, b), decimales: 4 };
   var texto = textoDePasos(pasosDelProcedimiento(contexto, 4));
-  comprobar(texto.indexOf('f2 ← f2 + (-9)·f1') !== -1, 'falta la operación f2: ' + texto.slice(0, 200));
+  comprobar(texto.indexOf('f2 ← f2 + (−9)·f1') !== -1, 'falta la operación f2: ' + texto.slice(0, 200));
   comprobar(texto.indexOf('x = (25 − 1·8 − 1·5) / 1 = 12') !== -1, 'falta la sustitución de x');
   comprobar(texto.indexOf('Por qué:') !== -1, 'faltan las notas');
 });
@@ -664,7 +667,7 @@ prueba('Interfaz', 'Muebles con "no negativas": advertencia, no verde, y "matem�
   var A = [[5, 2, 4], [3, 2, 4], [2, 1, 3]], b = [300, 240, 180];
   var r = resolverLU(A, b).resultado;
   var negativo = avisoNegativos(['m', 's', 'e'], r.x, 4);
-  comprobar(negativo && negativo.mensaje.indexOf('s = -15.0000') !== -1, 'aviso: ' + (negativo && negativo.mensaje));
+  comprobar(negativo && negativo.mensaje.indexOf('s = −15)') !== -1, 'aviso: ' + (negativo && negativo.mensaje));
   var estadoR = describirEstado('lu', r, true);
   comprobar(estadoR.clase === 'estado-advertencia', 'clase: ' + estadoR.clase);
   comprobar(estadoR.texto.indexOf('matemáticamente exacta') !== -1 && estadoR.texto.indexOf('no válida') !== -1, 'texto: ' + estadoR.texto);
@@ -680,6 +683,29 @@ prueba('Interfaz', 'No convergió / diverge se marcan "sin solución"; convergi�
   comprobar(describirEstado('jacobi', diverge, false).sinSolucion === true, 'diverge');
   comprobar(!describirEstado('jacobi', bien, false).sinSolucion, 'convergió no debía marcarse');
   comprobar(describirEstado('jacobi', tope, false).etiqueta.indexOf('no es la solución') !== -1, 'etiqueta de la última aproximación');
+});
+
+// ======================= P2: formato y gráficas =======================
+
+prueba('Gráficas', 'Escala 1:1: en un área de 400×300 px, 1 unidad mide lo mismo en x y en y', function () {
+  var r = rangoUnoAUno({ xmin: -3, xmax: 3, ymin: -3, ymax: 3 }, 400, 300);
+  numerosCerca((r.xmax - r.xmin) / 400, (r.ymax - r.ymin) / 300, 1e-12, 'unidades por píxel');
+  comprobar(r.xmin <= -3 && r.xmax >= 3 && r.ymin <= -3 && r.ymax >= 3, 'debía contener el rango original');
+  numerosCerca((r.xmin + r.xmax) / 2, 0, 1e-12, 'centro x');
+});
+
+prueba('Gráficas', 'Textos del lienzo: ε = 1 × 10⁻⁶ y "x² + x·y − 10 = 0"', function () {
+  comprobar(cientificoUnicode(1e-6) === '1 × 10⁻⁶', cientificoUnicode(1e-6));
+  comprobar(ecuacionBonita('x^2 + x*y - 10 = 0') === 'x² + x·y − 10 = 0', ecuacionBonita('x^2 + x*y - 10 = 0'));
+});
+
+prueba('Interfaz', 'tieneDatosPropios distingue un formulario vacío de uno con datos', function () {
+  var p = problemaVacio();
+  comprobar(!tieneDatosPropios(p), 'vacío');
+  p.texto = 'x + y = 2';
+  comprobar(tieneDatosPropios(p), 'con texto');
+  p = problemaVacio(); p.modo = 'cuadricula'; p.celdasB[1] = '4';
+  comprobar(tieneDatosPropios(p), 'con una casilla');
 });
 
 // ======================= Ejecutor =======================

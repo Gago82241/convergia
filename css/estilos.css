@@ -179,6 +179,12 @@ textarea {
 
 .texto-suave { color: var(--texto-suave); }
 
+/* Solo para lectores de pantalla (no se ve, pero se anuncia) */
+.visualmente-oculto {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
 /* ---------- Inicio ---------- */
 .inicio-portada {
   display: grid;
@@ -302,6 +308,7 @@ fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
 .aviso-error { border-color: var(--falla); background: var(--falla-suave); }
 .aviso-advertencia { border-color: var(--aviso); background: var(--aviso-suave); }
 .aviso strong { display: block; margin-bottom: .15rem; }
+.boton-aviso { margin-top: .6rem; }
 
 /* ---------- Resultado ---------- */
 .respuesta { border-top: 4px solid var(--tinta); }
@@ -310,6 +317,14 @@ fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
 .respuesta.estado-advertencia { border-top-color: var(--aviso); }
 .valores { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin: .5rem 0 1rem; }
 .valor { font-size: clamp(1.4rem, 4.5vw, 2rem); font-variant-numeric: tabular-nums; }
+
+/* Números en Computer Modern (la letra de las fórmulas): el cero de Atkinson va
+   barrado y parece "∅", y así la respuesta, la tabla y los pasos usan las mismas cifras.
+   Todas sus cifras miden lo mismo, así que las columnas quedan alineadas. */
+.numero, .datos-resultado dd, .tabla-iteraciones td, .valores-ultima, .cientifico {
+  font-family: var(--letra-titulo);
+  font-variant-numeric: lining-nums tabular-nums;
+}
 .valor .nombre-variable { font-family: var(--letra-titulo); font-style: italic; }
 .estado { font-weight: 700; }
 .estado-convergio .estado, .estado-directo .estado { color: var(--converge); }
@@ -383,7 +398,22 @@ details.ultima-aproximacion > summary { cursor: pointer; min-height: 2.75rem; di
 .tabla-iteraciones th, .tabla-iteraciones td { padding: .4rem clamp(.3rem, 1.5vw, .75rem); text-align: right; border-bottom: 1px solid var(--borde); white-space: nowrap; }
 .tabla-iteraciones th { font-weight: 700; }
 .tabla-iteraciones tr.cumple td { background: var(--converge-suave); }
-.tabla-iteraciones tr.no-cumple td.celda-error { color: var(--falla); }
+/* Mientras el método avanza bien, "todavía no cumple" no es un error: gris.
+   El rojo queda para cuando el método NO converge (tabla .sin-convergencia). */
+.tabla-iteraciones tr.no-cumple td.celda-error { color: var(--texto-suave); }
+.tabla-iteraciones.sin-convergencia tr.no-cumple td.celda-error { color: var(--falla); }
+.leyenda-tabla { font-size: .88rem; color: var(--texto-suave); margin: 0 0 .25rem; display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.muestra { display: inline-block; width: .8rem; height: .8rem; border-radius: 2px; background: var(--converge-suave); border: 1px solid var(--converge); }
+.muestra-falla { background: var(--falla-suave); border-color: var(--falla); }
+
+/* Decisión de cada iteración: etiqueta visible (verde = se detiene) */
+.etiqueta-decision { display: inline-flex; align-items: center; gap: .3rem; font-size: .95rem; padding: .2rem .65rem; border-radius: 999px; margin: .4rem 0 0; }
+.etiqueta-cumple { background: var(--converge-suave); color: var(--converge); font-weight: 700; }
+.etiqueta-sigue { background: var(--tinta-suave); color: var(--tinta); }
+.etiqueta-falla { background: var(--falla-suave); color: var(--falla); }
+
+/* L·U: fila que cambió en tinta azul (KaTeX \htmlClass) */
+.fila-operada { color: var(--tinta); }
 .tabla-iteraciones tr.cumple td.celda-error { color: var(--converge); font-weight: 700; }
 
 .cientifico sup { font-size: .7em; }
@@ -408,7 +438,15 @@ details.detalle-iteracion > summary { cursor: pointer; min-height: 2.5rem; displ
 .contador-pasos { margin: 0; font-weight: 700; min-width: 7.5rem; font-variant-numeric: tabular-nums; }
 .barra-pasos { flex: 1; min-width: 10rem; accent-color: var(--tinta); min-height: 2.75rem; }
 .marco-paso { min-height: 14rem; }
-.controles-pasos { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
+/* Los botones quedan pegados abajo de la pantalla mientras se recorre el paso,
+   así "Siguiente" no cambia de lugar aunque cada paso tenga otra altura. */
+.controles-pasos {
+  display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem;
+  position: sticky; bottom: 0; z-index: 1;
+  background: var(--superficie);
+  padding: .75rem 0 calc(.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--borde);
+}
 .controles-pasos .boton { flex: 1 1 8rem; }
 .boton:disabled { opacity: .45; cursor: not-allowed; }
 @media (prefers-reduced-motion: no-preference) {

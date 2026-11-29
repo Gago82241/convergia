@@ -96,7 +96,7 @@ README.md
    - Lineales: escribir las ecuaciones como texto (`2x - 3y + z = 3`, una por línea) **o** rellenar una cuadrícula n×n; vista previa de la matriz. Parámetros (ε, iteraciones, ω, valores iniciales) en una sección plegable con valores por defecto sensatos.
    - Newton: cuadro de texto de ecuaciones, detección automática de variables, valores iniciales.
 3. **Resultado:** respuesta destacada arriba (valores, número de iteraciones, comprobación/residuo), y debajo el procedimiento.
-4. **Procedimiento paso a paso:** modo "lista completa" y modo **"paso a paso"** con botones Anterior / Siguiente / Reproducir, mostrando la fórmula con los números sustituidos. Tabla de iteraciones (verde = cumple tolerancia, rojo = no).
+4. **Procedimiento paso a paso:** modo "lista completa" y modo **"paso a paso"** con botones Anterior / Siguiente / Reproducir, mostrando la fórmula con los números sustituidos. Tabla de iteraciones (verde = cumple tolerancia, rojo = no). *Ajuste vie 27: si el método converge, las filas que aún no cumplen van en gris; el rojo se reserva para cuando no converge (pendiente de confirmar).*
 5. **Gráficas:** error por iteración en escala logarítmica; en sistemas 2×2, gráfica de las rectas/curvas y su intersección con el punto hallado.
 6. **Acciones al final:** "Resolver otro problema", "Probar otro método con este mismo problema" (conserva los datos), "Copiar procedimiento".
 
@@ -161,9 +161,11 @@ Casos límite que también se prueban: matriz singular, pivote 0, sistema no dia
 
 **Diseño:** crítica con Impeccable en `docs/diseno/critica.md` (26/40). **Los 8 problemas P1 ya están aplicados** (vie 27, noche): marcadores de desplegables y resumen de parámetros, bordes de controles ≥3:1, Muebles como advertencia, resultados sin solución con "Qué puedes intentar", "Editar los datos" arriba, "Probar con otro método" como acción principal y "Resolver otro problema" con Deshacer, nombres propios en la cuadrícula (m, s, e), "cantidades no negativas".
 
+**P2 aplicados** (vie 27, noche): escala 1:1 en curvas, signo − y formato corto uniforme, números en CMU Serif, rojo solo cuando el método no converge (en una convergencia normal los errores que aún no cumplen se ven en gris; **desvío de la regla "rojo = no cumple" pendiente de confirmar por Diego**), fila operada resaltada en L·U, botones del paso a paso fijos, etiqueta de decisión por iteración, aviso con salida a Newton en la vista previa, anuncio para lectores de pantalla, ejemplo recordado con Deshacer, "Solución por método directo", botón "Cargar un ejemplo de clase".
+
 **Pendiente:**
 - Que Diego pruebe la Fase 3 y hacer merge `develop` → `main` para publicarla.
-- Domingo: decidir y aplicar P2 de `docs/diseno/critica.md`, identidad "cuaderno" y animaciones (Emil); revisión en celular real; guion de sustentación (`docs/sustentacion.md` ya explica cada archivo).
+- Domingo: P2 #17 (notas al margen como anotación de cuaderno) y #20 (¿el botón del inicio resuelve directo?), P3 de `docs/diseno/critica.md`, identidad "cuaderno" y animaciones (Emil); revisión en celular real; guion de sustentación (`docs/sustentacion.md` ya explica cada archivo).
 - P2 opcionales si sobra tiempo: comparar métodos, exportar a PDF, historial en `localStorage`, radio espectral.
 
 ## Definición de "terminado" para cada hito
