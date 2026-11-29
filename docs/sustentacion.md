@@ -162,3 +162,12 @@ Por eso las tres siempre dicen lo mismo.
 - **Escala 1:1 en las curvas:** el área de la gráfica casi nunca es cuadrada, así que `rangoUnoAUno` agranda el eje que lo necesite para que una unidad mida igual en x y en y; si no, la circunferencia x² + y² = 4 se vería como elipse.
 - **Colores de la convergencia:** mientras el método avanza bien, las iteraciones que aún no cumplen ε van en azul o gris (no es un error); verde cuando cumple; rojo solo si el método no converge.
 - **L·U:** en cada operación, la fila que cambió se pinta en azul y el pivote va enmarcado, para ver de un vistazo qué hizo la operación.
+
+## Animaciones (domingo)
+
+Solo hay movimiento donde ayuda a entender, todo en CSS (`css/estilos.css`, sección "Movimiento"):
+- **Paso a paso:** Siguiente entra desde la derecha y Anterior desde la izquierda (220 ms). `ir()` en `procedimiento.js` calcula si el salto fue +1 o −1 y pone la clase `desde-derecha` o `desde-izquierda`. Con las flechas del teclado no anima, para que recorrer rápido no se sienta lento.
+- **L·U:** la fila que cambió aparece con un marcador azul que se desvanece; así se ve qué hizo la operación.
+- **Tabla de iteraciones:** las filas aparecen en orden (35 ms entre una y otra, máximo 12), para ver cómo baja el error.
+- **Desplegables, aviso "Deshacer" y botones:** aparición suave y una pequeña respuesta al pulsar.
+- **Movimiento reducido** (`prefers-reduced-motion`): nada se desplaza, solo hay fundidos. Las gráficas no se animan porque son datos para leer.

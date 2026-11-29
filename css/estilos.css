@@ -103,7 +103,8 @@ a { color: var(--tinta); }
 /* ---------- Barra superior ---------- */
 .barra {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  padding: .75rem max(1rem, env(safe-area-inset-left));
+  /* La marca empieza en la misma línea que el contenido de abajo (P3 #25) */
+  padding: .75rem max(1rem, env(safe-area-inset-left), calc((100% - var(--ancho)) / 2 + 1rem));
   background: var(--papel);
   border-bottom: 1px solid var(--borde);
 }
@@ -152,6 +153,9 @@ textarea {
   color: var(--grafito);
 }
 .boton:hover { border-color: var(--tinta); }
+/* Respuesta al pulsar: el botón cede un poco (confirma que se pulsó) */
+.boton, .boton-icono { transition: transform 160ms cubic-bezier(.23, 1, .32, 1); }
+.boton:active:not(:disabled), .boton-icono:active { transform: scale(.97); }
 .boton-principal { background: var(--tinta); border-color: var(--tinta); color: var(--superficie); font-weight: 700; }
 [data-tema="oscuro"] .boton-principal { color: #0F1922; }
 .boton-texto { border-color: transparent; background: transparent; color: var(--tinta); padding-left: .25rem; padding-right: .25rem; }
@@ -240,6 +244,7 @@ textarea {
 
 /* ---------- Formulario ---------- */
 .encabezado-pantalla { margin-bottom: 1.25rem; }
+.encabezado-pantalla .boton-texto { margin-left: -.25rem; }   /* el texto queda alineado con el título */
 .encabezado-pantalla .formula-bloque { margin: .25rem 0 0; }
 
 .selector-modo { display: inline-flex; border: 1px solid var(--borde-control); border-radius: var(--radio); overflow: hidden; margin-bottom: 1rem; }
@@ -297,18 +302,35 @@ details[open] > summary::before { transform: rotate(45deg); }
 fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
 
 /* ---------- Avisos ---------- */
+/* Como una anotación en el cuaderno: caja completa con borde fino del color del
+   tipo de aviso y un sello redondo con su símbolo (i, !, ×) junto al título.
+   El color nunca va solo: el símbolo y el título dicen lo mismo. */
 .aviso {
-  border-left: 4px solid var(--tinta);
+  --color-aviso: var(--tinta);
+  border: 1px solid var(--color-aviso);
   background: var(--tinta-suave);
   padding: .75rem 1rem;
-  border-radius: 0 var(--radio) var(--radio) 0;
+  border-radius: var(--radio);
   margin: .5rem 0;
 }
-.aviso p { margin: 0; }
-.aviso-error { border-color: var(--falla); background: var(--falla-suave); }
-.aviso-advertencia { border-color: var(--aviso); background: var(--aviso-suave); }
-.aviso strong { display: block; margin-bottom: .15rem; }
+.aviso p { margin: 0; padding-left: 1.6rem; }
+.aviso-error { --color-aviso: var(--falla); background: var(--falla-suave); }
+.aviso-advertencia { --color-aviso: var(--aviso); background: var(--aviso-suave); }
+.aviso strong {
+  display: flex; align-items: center; gap: .6rem; margin-bottom: .2rem;
+  font-family: var(--letra-titulo); font-size: 1.05rem; color: var(--color-aviso);
+}
+.aviso strong::before {
+  content: 'i'; flex: none;
+  display: inline-grid; place-items: center; width: 1rem; height: 1rem;
+  border: 1.5px solid currentColor; border-radius: 50%;
+  font: italic 700 .72rem/1 var(--letra-titulo);
+}
+.aviso-advertencia strong::before { content: '!'; font-style: normal; }
+.aviso-error strong::before { content: '×'; font-style: normal; font-size: .85rem; }
+.aviso .boton-aviso { margin-left: 1.6rem; }
 .boton-aviso { margin-top: .6rem; }
+@media (max-width: 30rem) { .aviso p { padding-left: 0; } .aviso .boton-aviso { margin-left: 0; } }
 
 /* ---------- Resultado ---------- */
 .respuesta { border-top: 4px solid var(--tinta); }
@@ -385,16 +407,33 @@ details.ultima-aproximacion > summary { cursor: pointer; min-height: 2.75rem; di
 @media (max-width: 30rem) {
   .formula-bloque .katex { font-size: 1em; }   /* KaTeX usa 1.21em por defecto: en celular cabe más */
 }
+/* Nota al margen = anotación a lápiz en el cuaderno: sin franja, en la cursiva
+   de Computer Modern y con un "¿por qué?" pequeño en tinta azul encima. */
 .nota-margen {
-  font-size: .9rem;
+  font-family: var(--letra-titulo);
+  font-style: italic;
+  font-size: 1rem;
+  line-height: 1.5;
   color: var(--texto-suave);
-  border-left: 2px solid var(--tinta);
-  padding-left: .75rem;
   align-self: start;
+}
+.nota-margen::before {
+  content: '¿por qué?';
+  display: block;
+  margin-bottom: .1rem;
+  font: 700 .78rem/1.3 var(--letra-texto);
+  color: var(--tinta);
 }
 
 .tabla-iteraciones { overflow-x: auto; margin: .5rem 0; }
 .tabla-iteraciones table { border-collapse: collapse; font-variant-numeric: tabular-nums; min-width: 100%; }
+/* P3 #23: la tabla mide lo que su contenido (no se estira) y las filas alternan
+   un fondo muy suave para seguirlas con la vista. */
+@media (min-width: 48rem) {
+  .tabla-iteraciones table { min-width: 0; width: auto; }
+  .tabla-iteraciones table th, .tabla-iteraciones table td { padding-inline: 1rem; }   /* gana a la regla base de abajo */
+}
+.tabla-iteraciones tbody tr:nth-child(even):not(.cumple) td { background: color-mix(in srgb, var(--papel) 60%, transparent); }
 .tabla-iteraciones th, .tabla-iteraciones td { padding: .4rem clamp(.3rem, 1.5vw, .75rem); text-align: right; border-bottom: 1px solid var(--borde); white-space: nowrap; }
 .tabla-iteraciones th { font-weight: 700; }
 .tabla-iteraciones tr.cumple td { background: var(--converge-suave); }
@@ -449,10 +488,46 @@ details.detalle-iteracion > summary { cursor: pointer; min-height: 2.5rem; displ
 }
 .controles-pasos .boton { flex: 1 1 8rem; }
 .boton:disabled { opacity: .45; cursor: not-allowed; }
+/* ---------- Movimiento: solo el que ayuda a entender ----------
+   Curva común: sale rápido y frena suave (se siente inmediato).
+   Con "reducir movimiento", nada se desplaza: solo cambia la opacidad. */
+:root { --salida: cubic-bezier(.23, 1, .32, 1); }
+
+/* Paso a paso: Siguiente entra desde la derecha y Anterior desde la izquierda */
+.paso-actual { animation: aparecer-suave 180ms var(--salida); }
 @media (prefers-reduced-motion: no-preference) {
-  .paso-actual { animation: entrar-paso .2s ease-out; }
+  .paso-actual.desde-derecha { animation: entrar-derecha 220ms var(--salida); }
+  .paso-actual.desde-izquierda { animation: entrar-izquierda 220ms var(--salida); }
+  /* L·U: la fila que acaba de cambiar se "subraya con marcador" y el marcador se
+     desvanece; queda pintada en tinta azul. Así se ve qué hizo la operación. */
+  .paso-actual .fila-operada { animation: marcador 700ms ease-out 150ms backwards; border-radius: 2px; }
 }
-@keyframes entrar-paso { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.paso-actual.sin-animacion, .paso-actual.sin-animacion * { animation: none !important; }
+@keyframes aparecer-suave { from { opacity: 0; } }
+@keyframes entrar-derecha { from { opacity: 0; transform: translateX(8px); } }
+@keyframes entrar-izquierda { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes marcador {
+  from { background: var(--tinta-suave); box-shadow: 0 0 0 .15em var(--tinta-suave); }
+  to { background: transparent; box-shadow: 0 0 0 .15em transparent; }
+}
+
+/* Tabla de iteraciones: las filas aparecen en orden (k = 0, 1, 2…), para ver
+   cómo el error va bajando hasta la fila verde. */
+.tabla-iteraciones tbody tr { animation: aparecer-suave 200ms var(--salida) backwards; animation-delay: calc(var(--orden, 0) * 35ms); }
+@media (prefers-reduced-motion: no-preference) {
+  .tabla-iteraciones tbody tr { animation-name: entrar-fila; }
+}
+@keyframes entrar-fila { from { opacity: 0; transform: translateY(3px); } }
+
+/* Desplegables: el contenido aparece en vez de saltar */
+details[open] > :not(summary) { animation: aparecer-suave 180ms var(--salida); }
+
+/* Aviso "Deshacer": sube desde el borde de abajo, que es donde vive */
+.aviso-deshacer { animation: aparecer-suave 200ms var(--salida); }
+@media (prefers-reduced-motion: no-preference) {
+  .aviso-deshacer { animation: subir-aviso 240ms var(--salida); }
+}
+@keyframes subir-aviso { from { opacity: 0; transform: translate(-50%, 1rem); } }
 .calculo-variable + .calculo-variable { border-top: 1px dashed var(--borde); margin-top: .25rem; }
 
 /* ---------- Pantallas anchas ---------- */
@@ -461,6 +536,7 @@ details.detalle-iteracion > summary { cursor: pointer; min-height: 2.5rem; displ
   .editor { grid-template-columns: 1.1fr 1fr; align-items: start; }
   .paso { grid-template-columns: minmax(0, 1fr) 15rem; }
   .rejilla-graficas { grid-template-columns: 1fr 1fr; align-items: start; }
+  .rejilla-graficas:has(> :only-child) { grid-template-columns: 1fr; }   /* P3 #22: sin columna vacía */
   .metodo-fila { grid-template-columns: 15rem 7rem 1fr; align-items: center; padding: 1.1rem .75rem; }
   .metodo-frase { grid-column: auto; }
   .metodo-formula { grid-column: 1 / -1; }

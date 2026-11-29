@@ -150,7 +150,8 @@ No se encontró ningún P0: todas las tareas se pueden completar.
 
 > **Aplicados el viernes 27 (noche):** 21 (escala 1:1, segunda curva gris punteada, leyendas con formato), 10 (signo − tipográfico, formato corto en respuesta y pasos, ε = 1 × 10⁻⁶), 11 (números en CMU Serif: Atkinson no trae cero sin barra), 12 (azul mientras avanza, verde al cumplir, rojo solo si no converge; leyenda sobre la tabla), 14 (fila operada en tinta y pivote enmarcado), 15 (botones del paso a paso fijos abajo), 13 (etiqueta de decisión), 16 (aviso en la vista previa con "Usar Newton-Raphson"), 18 (anuncio corto con pausa), 19 (selector dentro de la hoja, recuerda el ejemplo y ofrece Deshacer), 9 ("Solución por método directo").
 > **20:** se cambió el texto a "Cargar un ejemplo de clase" (se mantiene la decisión de abrir el formulario); queda para el domingo decidir si resuelve directo.
-> **17 queda para el domingo:** convertir las notas al margen en anotaciones de cuaderno es parte de la identidad.
+> **17 aplicado el domingo 29:** notas al margen en cursiva de Computer Modern con "¿por qué?" en tinta; avisos con caja completa, borde fino y sello (i, !, ×).
+> **20, decisión de Diego:** el botón abre el formulario con el ejemplo (no resuelve directo).
 
 **9. "Solución exacta (método directo)" no es exacta.**
 - *Dónde:* resultado de L·U.
@@ -245,6 +246,8 @@ No se encontró ningún P0: todas las tareas se pueden completar.
   - ampliar el rango alrededor del camino de iteraciones.
 
 ### P3: pulido (6)
+
+> **Aplicados el domingo 29:** 23 (tabla a su ancho con filas alternas), 25 (marca y "Volver" alineados) y la columna vacía de 22. Quedan 22 (orden de secciones), 24, 26 y 27.
 
 **22. Las gráficas van antes del procedimiento.**
 - *Por qué importa:* en celular son 600–700 px antes del contenido principal.

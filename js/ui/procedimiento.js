@@ -356,9 +356,11 @@ function tablaIteraciones(iteraciones, variables, d, convergio) {
   var encabezado = crear('tr', {}, [crear('th', { scope: 'col' }, 'k')]
     .concat(variables.map(function (v) { return crear('th', { scope: 'col' }, v); }))
     .concat([crear('th', { scope: 'col' }, 'Error')]));
-  var filas = iteraciones.map(function (it) {
+  var filas = iteraciones.map(function (it, i) {
     var clase = it.k === 0 ? '' : (it.cumple ? 'cumple' : 'no-cumple');
-    return crear('tr', { class: clase }, [crear('td', {}, String(it.k))]
+    // --orden: las filas aparecen una tras otra (CSS); desde la 12 entran juntas
+    // para que la animación nunca pase de medio segundo.
+    return crear('tr', { class: clase, style: '--orden: ' + Math.min(i, 12) }, [crear('td', {}, String(it.k))]
       .concat(it.x.map(function (valor) { return crear('td', {}, formatearNumero(valor, d)); }))
       .concat([crear('td', { class: 'celda-error' }, it.error === null ? '—' : nodoCientifico(it.error))]));
   });
@@ -448,8 +450,9 @@ function dibujarPasoAPaso(planos) {
 
   var visor = crear('div', { class: 'visor-pasos', tabindex: '-1', onkeydown: function (e) {
     if (e.target === barra) { return; }   // la barra ya maneja sus flechas
-    if (e.key === 'ArrowRight') { detenerReproduccion(); ir(vista.indice + 1); e.preventDefault(); }
-    if (e.key === 'ArrowLeft') { detenerReproduccion(); ir(vista.indice - 1); e.preventDefault(); }
+    // Con el teclado se recorre rápido: el paso cambia sin animación.
+    if (e.key === 'ArrowRight') { detenerReproduccion(); ir(vista.indice + 1, true); e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { detenerReproduccion(); ir(vista.indice - 1, true); e.preventDefault(); }
   } }, [
     crear('div', { class: 'cabecera-pasos' }, [contador, barra]),
     marco,
@@ -458,18 +461,24 @@ function dibujarPasoAPaso(planos) {
 
   vista.alDetener = function () { reproducir.textContent = 'Reproducir'; };
 
-  function ir(indice) {
+  function ir(indice, sinAnimacion) {
+    var antes = vista.indice;
     vista.indice = Math.max(0, Math.min(total - 1, indice));
-    mostrar();
+    // Un paso adelante entra desde la derecha y uno atrás desde la izquierda;
+    // un salto con la barra solo aparece (no hay una dirección clara).
+    var salto = vista.indice - antes;
+    if (sinAnimacion) { mostrar('sin-animacion'); return; }
+    mostrar(salto === 1 ? 'desde-derecha' : (salto === -1 ? 'desde-izquierda' : ''));
   }
 
-  function mostrar() {
+  function mostrar(direccion) {
     var p = planos[vista.indice];
     vaciar(marco);
     // La numeración sigue la del procedimiento completo (paso 3 dice "3.").
     var lista = crear('ol', { class: 'procedimiento', style: 'counter-reset: paso ' + vista.indice });
     var elemento = elementoPaso(p.titulo, p.contenido(), p.nota);
     elemento.classList.add('paso-actual');
+    if (direccion) { elemento.classList.add(direccion); }
     lista.appendChild(elemento);
     marco.appendChild(lista);
     contador.textContent = 'Paso ' + (vista.indice + 1) + ' de ' + total;
