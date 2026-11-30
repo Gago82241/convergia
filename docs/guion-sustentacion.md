@@ -90,6 +90,7 @@ Todos los números de este guion salen de la app (se recalcularon con el código
 Si |aᵢᵢ| > Σ_{j≠i} |aᵢⱼ| en todas las filas, Jacobi y Gauss-Seidel **seguro** convergen, desde cualquier x₀. Pero si no se cumple, no se puede concluir que diverjan: pueden converger igual, como el ejemplo SOR. Por eso la app no bloquea el cálculo: primero intenta reordenar las ecuaciones para lograr la dominancia y, si no se puede, resuelve igual y avisa qué filas fallan y por qué (por ejemplo, "fila 2: |4| no es mayor que 3 + 1 = 4"). La condición necesaria y suficiente es que el radio espectral de la matriz de iteración sea menor que 1.
 
 ### ¿Por qué el ejemplo SOR converge si no es diagonal dominante estricto?
+
 La matriz es
 
 ```
@@ -98,9 +99,22 @@ La matriz es
 [ 0  −1   4 ]
 ```
 
-- La fila 2 falla por un empate (4 = 3 + 1), pero las filas 1 y 3 sí cumplen la desigualdad estricta, y la matriz es irreducible (tridiagonal y conectada). Una matriz **irreduciblemente diagonal dominante** también garantiza que Jacobi y Gauss-Seidel converjan.
-- Además, A es **simétrica y definida positiva**: sus menores principales son 4, 7 y 24, todos positivos. Para esas matrices, SOR converge con cualquier 0 < ω < 2 (teorema de Ostrowski-Reich).
-- Por eso converge: con ω = 1.25 en 13 iteraciones, frente a 27 con Gauss-Seidel y 68 con Jacobi.
+**Respuesta:**
+> "La dominancia diagonal es condición suficiente, no necesaria. Esta matriz no la cumple estrictamente, porque en la fila 2 hay un empate (4 = 3 + 1). Pero converge igual, porque es simétrica y definida positiva, y para esas matrices SOR converge con cualquier ω entre 0 y 2."
+
+En la app: con ω = 1.25 converge en 13 iteraciones, con Gauss-Seidel (ω = 1) en 27 y con Jacobi en 68.
+
+**Seguimiento 1: "¿Cómo sabe que es definida positiva?"**
+Por el criterio de Sylvester: la matriz es simétrica y todos sus menores principales son positivos.
+- Menor 1×1: 4
+- Menor 2×2: 4·4 − 3·3 = 7
+- Determinante completo: 4·(16 − 1) − 3·(12 − 0) = 24
+
+Los tres son positivos, así que la matriz es definida positiva.
+
+**Seguimiento 2: "¿Y por qué converge también Jacobi?"**
+Por otra razón: lo de "simétrica y definida positiva" garantiza Gauss-Seidel y SOR, pero no Jacobi. La matriz es **irreduciblemente diagonal dominante**: las filas 1 y 3 cumplen la desigualdad estricta, la fila 2 empata, y la matriz es "conexa" (no se puede separar en bloques independientes). Eso garantiza que converjan tanto Jacobi como Gauss-Seidel.
+> "Jacobi converge porque la dominancia solo es débil en la fila 2 y la matriz es irreducible; SOR converge porque es simétrica y definida positiva."
 
 ### ¿Cómo se calcula el Jacobiano?
 De forma **simbólica**, no con diferencias finitas.
