@@ -114,8 +114,11 @@ function dibujarConvergencia() {
   svg.appendChild(etiqueta);
 
   figura.appendChild(svg);
+  // "(0, 0)" va en span.numero (Computer Modern): el cero de Atkinson va barrado.
   figura.appendChild(crear('figcaption', {}, [
-    'Gauss-Seidel en 4x + y = 11 y x + 3y = 11, desde (0, 0). Cada escalón es una iteración real: llega a la solución en ' +
+    'Gauss-Seidel en 4x + y = 11 y x + 3y = 11, desde ',
+    crear('span', { class: 'numero' }, '(0, 0)'),
+    '. Cada escalón es una iteración real: llega a la solución en ' +
     salida.resultado.iteracionesRealizadas + ' iteraciones.'
   ]));
   return figura;

@@ -18,3 +18,6 @@ desktop.ini
 
 # Vercel
 .vercel/
+
+# Binario descargado por la skill Impeccable (pesado y propio de cada equipo)
+.claude/skills/impeccable/scripts/bin/

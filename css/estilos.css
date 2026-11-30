@@ -213,6 +213,8 @@ textarea {
 .convergencia .solucion { fill: var(--converge); }
 .convergencia .eje { stroke: var(--borde); stroke-width: 1; }
 .convergencia text { fill: var(--grafito); font-family: var(--letra-texto); font-size: 13px; }
+/* La etiqueta "(2.00, 3.00)" en Computer Modern: el cero de Atkinson va barrado */
+.convergencia .etiqueta-solucion { font-family: var(--letra-titulo); font-size: 14px; }
 
 /* La escalera se dibuja una sola vez al cargar (si el usuario no pidió menos movimiento) */
 @media (prefers-reduced-motion: no-preference) {

@@ -4,9 +4,9 @@
 
 Convergia es una herramienta didáctica para el curso de **Análisis Numérico** (ING0836, Politécnico Colombiano Jaime Isaza Cadavid). Resuelve sistemas de ecuaciones lineales y no lineales con cuatro métodos numéricos y muestra el procedimiento completo: cada operación con los números sustituidos, una nota al margen que explica por qué se hace ese paso, la tabla de iteraciones y las gráficas de convergencia.
 
-**Abrir la app:** <!-- PEGAR AQUÍ EL ENLACE DE VERCEL --> `https://convergia-virid.vercel.app/`
+**Abrir la app:** [convergia-virid.vercel.app](https://convergia-virid.vercel.app/)
 
-Funciona en celular y en escritorio, en modo claro y oscuro, y sin conexión a internet.
+Funciona en celular y en escritorio, en modo claro y oscuro. Sin internet también funciona: basta con abrir `index.html` del proyecto en el computador (ver [Correrlo en local](#correrlo-en-local)).
 
 ---
 
